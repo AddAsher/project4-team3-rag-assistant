@@ -1,0 +1,71 @@
+# Local development only.
+name: p4-rag
+
+x-app: &app
+  build: .
+  image: p4-rag-api:local
+  env_file: .env
+  environment:
+    # .env is written for your machine. Inside Compose, other containers are reached by name and
+    # P3 through host.docker.internal.
+    DATABASE_URL: postgresql+psycopg://p4app:${P4_DB_PASSWORD:?Copy .env.example to .env first}@db:5432/p4rag
+    JWKS_URL: http://host.docker.internal:8081/.well-known/jwks.json
+    P3_BASE_URL: http://host.docker.internal:8080
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  volumes:
+    # Public dev key from scripts/dev_token.py
+    - ./secrets/dev:/app/secrets/dev:ro
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: p4rag
+      POSTGRES_USER: p4app
+      POSTGRES_PASSWORD: ${P4_DB_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      - 127.0.0.1:5433:5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U p4app -d p4rag]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *app
+    command: [alembic, upgrade, head]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - 127.0.0.1:8000:8000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The slim image has no curl.
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    <<: *app
+    command: [python, -m, app.workers.ingestion_worker]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

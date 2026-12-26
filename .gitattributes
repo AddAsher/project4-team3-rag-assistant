@@ -1,2 +1,5 @@
-# Auto detect text files and perform LF normalization
+# Normalise text files to LF in the repository
 * text=auto
+# Shell scripts run in Linux containers, so they always need LF
+*.sh text eol=lf
+*.docx binary

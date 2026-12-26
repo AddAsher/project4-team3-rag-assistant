@@ -1,0 +1,7 @@
+# Send only what the image needs, so secrets can't end up in it by accident.
+*
+!requirements.txt
+!alembic.ini
+!app
+!migrations
+**/__pycache__
