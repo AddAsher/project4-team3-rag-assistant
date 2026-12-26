@@ -1,0 +1,24 @@
+# Run with the real P3 LMS. Start P3 first (.\scripts\lms.ps1 up in its repo), then:
+#   docker compose -f compose.yml -f compose.p3.yml up -d --build --wait
+# Only the API joins P3's network. The P3 gateway reaches it there as http://rag-assistant:8000.
+# Needs Docker Compose 2.24 or later (for "!reset"), like P3.
+services:
+  db:
+    # Not published on your machine: P3's own database may already use port 5433.
+    ports: !reset []
+
+  api:
+    environment:
+      JWKS_URL: http://identity-service:8081/.well-known/jwks.json
+      P3_BASE_URL: http://api-gateway:8080
+      # Empty, so only real P3 tokens are accepted and dev_token.py tokens get 401.
+      JWKS_FILE: ""
+    networks:
+      default: {}
+      p3:
+        aliases: [rag-assistant]
+
+networks:
+  p3:
+    name: lms-net
+    external: true

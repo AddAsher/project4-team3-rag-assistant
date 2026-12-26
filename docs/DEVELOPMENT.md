@@ -9,6 +9,8 @@ run from the project folder.
 - [Test and lint](#test-and-lint)
 - [Who owns what](#who-owns-what)
 - [Replace your stub](#replace-your-stub)
+- [See your module in the chat page](#see-your-module-in-the-chat-page)
+- [Change the API](#change-the-api)
 - [Raise errors](#raise-errors)
 - [Logging rules](#logging-rules)
 - [Add a dependency](#add-a-dependency)
@@ -183,6 +185,36 @@ Good to know:
 **M1:** `upload.content` is an open file that closes when the request ends, so store it inside
 `submit()`. Read it in pieces and stop at `MAX_UPLOAD_MB`.
 
+## See your module in the chat page
+
+1. Set your module to `real` in `.env`, for example `CHUNKING_IMPL=real`.
+2. Start P3 and then P4 as in the README under [Run with the LMS](../README.md#run-with-the-lms).
+   After every code or `.env` change, run the P4 command again; it rebuilds the image.
+3. Ask a question on the **Knowledge Assistant** page. Text marked `[STUB]` still comes from a stub, so
+   it disappears only when M4's part is real.
+
+If something fails, look at the API's log:
+
+```powershell
+docker compose -f compose.yml -f compose.p3.yml logs -f api
+```
+
+In this mode the database isn't published on your machine, because P3's database may use the same
+port. To run `pytest`, stop P4 and start it the normal way.
+
+## Change the API
+
+When you change a route or a schema, `tests/unit/test_openapi_contract.py` fails until you update the
+contract:
+
+```powershell
+python -m scripts.export_openapi
+```
+
+The chat page uses a copy in the P3 repo, so tell M5. M5 updates it with
+`--yaml ..\project3-team3-lms-microservices\contracts\openapi\rag-assistant.yaml` and runs
+`npm run gen:api` there.
+
 ## Raise errors
 
 Raise an error from `app/core/errors.py` anywhere in your code. It becomes the right status and P3's
@@ -287,6 +319,7 @@ the new file.
 | `database_url Field required`, `env file ... .env not found` or `Copy .env.example to .env first` | Run `Copy-Item .env.example .env`. |
 | `password authentication failed for user "p4app"` | The password in `DATABASE_URL` must equal `P4_DB_PASSWORD`. Postgres keeps the password from its first start, so after changing it you need `docker compose down -v`, which **deletes your local database**. |
 | A setting in `.env` has no effect | A variable with the same name in Windows wins over `.env`. Check with `Get-ChildItem Env:`. Also restart the API after a change. |
+| `network lms-net declared as external, but could not be found` | Start P3 first. |
 | 401 `INVALID_TOKEN` | The token is older than one hour, or was pasted with `Bearer` in front. Get a new one. |
 | 503 from `/api/v1/...` with a dev token | The API can't find the key. Run `dev_token.py` once, check `JWKS_FILE` in `.env`, wait five seconds and try again. |
 | `CHUNKING_IMPL=real, but M2 has not added...` | That module has no real class yet. Set it back to `stub`. |
