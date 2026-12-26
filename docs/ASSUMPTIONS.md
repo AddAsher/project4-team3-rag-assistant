@@ -1,0 +1,30 @@
+# Assumptions and decisions
+
+Entries marked **Open** still need an answer from the team or the instructor.
+
+| ID | Decision | Why |
+|---|---|---|
+| A-01 | When sources disagree, the order is: the instructor's statements, the milestone file, then the P4 design guide. | The guide calls itself a proposal, based on a 4-page brief we haven't seen. |
+| A-02 | Branches: `main`, `dev`, and one module branch per member. | Same as in P2 and P3. The guide says to integrate to `main`. |
+| A-03 | The Python app has its own repo. The React chat page and the gateway route go in the P3 repo. | Different language, build and release; the page and the route extend code that lives in P3. |
+| A-04 | P3 tokens are used as they are: issuer `lms-identity`, audience `lms-api`. This API must not be publicly reachable without the P3 gateway. | No change needed in P3 (the guide's example audience is `p4-rag-api`). Only the gateway checks whether a token was revoked; this API would accept it until it expires. |
+| A-05 | There is no `tenant_id`. | P3 has no tenants. Isolation is by role, visibility and course enrolment. |
+| A-06 | Visibility is `general` (any signed-in user), `course` (enrolled learners, plus trainers and admins) or `trainer` (trainers and admins). `learner-private` is rejected. **Open:** should trainers see only their own courses? | The guide excludes private learner data without approval. |
+| A-07 | PostgreSQL with pgvector holds both metadata and vectors. | One database to run, and access filters can be part of the search query. |
+| A-08 | The job queue is a Postgres table, not a message broker. | Our volume is small, and it's one less service to run. |
+| A-09 | Upload, status and reindex are for ADMIN only. | Only approved documents may be added, so few people should be able to add them. |
+| A-10 | Invalid input returns 400, and all errors use P3's response body. | The guide asks for 400 (FastAPI's default is 422), and React can handle both APIs the same way. |
+| A-11 | The Python code is synchronous. | Easier for the team, and psycopg's async mode doesn't work with Windows' default event loop. FastAPI runs these routes in a thread pool. |
+| A-12 | Test coverage must be at least 80%. | The guide sets no number. |
+| A-13 | **Open:** which LLM and embedding provider we use, and who supplies the key. | Until then `embedding.vector` has no fixed dimension. |
+| A-14 | **Open:** is a live AWS EKS deployment required? | The guide's header says EKS, but its section 2.2 leaves the cloud undecided. |
+
+## Smaller choices made while building the skeleton
+
+| ID | Decision | Why |
+|---|---|---|
+| A-15 | A learner who names a course they aren't enrolled in gets 403, and the same for a course that doesn't exist. | It doesn't reveal which courses exist. |
+| A-16 | With a `course_id`, the search covers that course and documents that belong to no course. | General policies can still answer a course question. |
+| A-17 | A `session_id` that is unknown, expired or someone else's starts a new conversation. | It doesn't reveal which sessions exist, and the chat keeps working after a session expires. |
+| A-18 | `source_type` is one of `training_programme`, `course_material`, `learning_policy`, `technical_documentation`, `learner_guidance`. | These are the kinds of content in section 1.1 of the guide, which gives only `course_material` as an example value. |
+| A-19 | Reindex answers `{"documents": [{document_id, status, status_url}]}`. One unknown id gives 404 and nothing is queued. | The guide doesn't define this response. |
