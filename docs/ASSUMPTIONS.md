@@ -28,3 +28,15 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-17 | A `session_id` that is unknown, expired or someone else's starts a new conversation. | It doesn't reveal which sessions exist, and the chat keeps working after a session expires. |
 | A-18 | `source_type` is one of `training_programme`, `course_material`, `learning_policy`, `technical_documentation`, `learner_guidance`. | These are the kinds of content in section 1.1 of the guide, which gives only `course_material` as an example value. |
 | A-19 | Reindex answers `{"documents": [{document_id, status, status_url}]}`. One unknown id gives 404 and nothing is queued. | The guide doesn't define this response. |
+
+## Integration with the P3 LMS
+
+| ID | Decision | Why |
+|---|---|---|
+| A-20 | The P3 gateway forwards exactly four endpoints: `/ask` for any signed-in role; upload, status and reindex for ADMIN. This API checks the roles again. | The browser needs no second address, and the gateway already checks tokens, roles and rate limits. |
+| A-21 | `/ask` may take 60 seconds, and nothing repeats a question automatically. The user presses Retry. | A language model can be slow. A repeated question costs a second model call and could appear twice in the conversation. |
+| A-22 | Upload size is limited in two places: 21 MB per request at the gateway, `MAX_UPLOAD_MB` (20) per file here. **M1 must enforce the second one.** | The gateway stops large uploads early, but it can't check a request that doesn't state its size. The extra 1 MB is for the rest of the form. |
+| A-23 | The browser keeps the conversation only in memory. A reload starts a new one. | Questions can be personal, so nothing stays behind on a shared computer. |
+| A-24 | Sources are shown as text (document, page, section) without a link. | There is no endpoint yet that serves a document with an access check. |
+| A-25 | The page has no course picker and sends no `course_id`. | It waits for M6's enrolment check. |
+| A-26 | `docs/openapi.json` is the published contract, and P3 has a generated copy. A test fails when it is out of date. | The frontend's types come from it, so a change here can't break the page unnoticed. |
