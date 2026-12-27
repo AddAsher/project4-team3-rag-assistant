@@ -223,10 +223,19 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Project specific
-# Local keys and uploaded files. .env is ignored above; .env.example must stay tracked.
-secrets/
-storage/
+# Local keys and uploaded files, only in the project folder itself: modules may have these names too.
+# .env is ignored above; .env.example must stay tracked.
+/secrets/
+/storage/
 .claude/
 .idea/
 .vscode/
 !.env.example
+
+# Terraform: state can hold secrets. .terraform.lock.hcl must stay tracked.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+kubeconfig*

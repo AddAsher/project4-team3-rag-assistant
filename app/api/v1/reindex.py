@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
+from app.api.audit import AuditedRoute
 from app.api.v1.documents import admin_only, to_accepted
 from app.core.errors import error_responses
 from app.dependencies import get_ingestion_service
@@ -11,7 +12,7 @@ from app.domain.interfaces import IngestionService
 from app.domain.types import Principal
 from app.schemas.documents import ReindexRequest, ReindexResponse
 
-router = APIRouter(prefix="/api/v1", tags=["Documents"])
+router = APIRouter(prefix="/api/v1", tags=["Documents"], route_class=AuditedRoute)
 
 
 @router.post(

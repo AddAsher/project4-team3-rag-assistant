@@ -1,0 +1,4 @@
+{{ include "rag.name" . }} is installed in the namespace {{ .Release.Namespace }}.
+
+  kubectl --namespace {{ .Release.Namespace }} get pods
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "rag.name" . }} 8000:{{ .Values.service.port }}

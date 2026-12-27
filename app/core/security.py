@@ -8,6 +8,8 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -142,17 +144,15 @@ def _known_roles(claim: object) -> frozenset[Role]:
 
 
 def build_token_verifier(settings: Settings) -> TokenVerifier:
-    jwks_file = settings.jwks_file
-
-    def from_file() -> Any:
-        assert jwks_file is not None
-        return json.loads(jwks_file.read_text(encoding="utf-8"))
+    def from_file(path: Path) -> Any:
+        return json.loads(path.read_text(encoding="utf-8"))
 
     def from_url() -> Any:
         response = httpx.get(settings.jwks_url, timeout=JWKS_TIMEOUT_SECONDS)
         return response.raise_for_status().json()
 
-    fetch = from_file if jwks_file is not None else from_url
+    jwks_file = settings.jwks_file
+    fetch = from_url if jwks_file is None else partial(from_file, jwks_file)
     return TokenVerifier(JwksCache(fetch), settings.jwt_issuer, settings.jwt_audience)
 
 
@@ -170,7 +170,9 @@ def get_current_principal(
     if credentials is None:
         raise UnauthorizedError()
     verifier: TokenVerifier = request.app.state.token_verifier
-    return verifier.verify(credentials.credentials)
+    principal = verifier.verify(credentials.credentials)
+    request.state.principal = principal  # for the audit log
+    return principal
 
 
 def require_roles(*allowed: Role) -> Callable[[Principal], Principal]:

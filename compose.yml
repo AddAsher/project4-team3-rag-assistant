@@ -6,13 +6,18 @@ x-app: &app
   image: p4-rag-api:local
   env_file: .env
   environment:
-    # .env is written for your machine. Inside Compose, other containers are reached by name and
-    # P3 through host.docker.internal.
+    # .env is written for your machine. Inside Compose, other containers are reached by name, and
+    # programs on your machine through host.docker.internal (extra_hosts makes that work on Linux).
     DATABASE_URL: postgresql+psycopg://p4app:${P4_DB_PASSWORD:?Copy .env.example to .env first}@db:5432/p4rag
     JWKS_URL: http://host.docker.internal:8081/.well-known/jwks.json
     P3_BASE_URL: http://host.docker.internal:8080
+    # Ollama runs as a normal app on your machine.
+    OLLAMA_BASE_URL: http://host.docker.internal:11434
   extra_hosts:
     - host.docker.internal:host-gateway
+  # The same limits as in Kubernetes, so that a problem shows up here first.
+  read_only: true
+  tmpfs: [/tmp]
   volumes:
     # Public dev key from scripts/dev_token.py
     - ./secrets/dev:/app/secrets/dev:ro

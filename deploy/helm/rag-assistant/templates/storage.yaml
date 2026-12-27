@@ -1,0 +1,19 @@
+{{- if .Values.storage.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "rag.name" . }}-storage
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "storage") | nindent 4 }}
+  annotations:
+    # helm uninstall leaves the files alone.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ .Values.storage.accessMode }}]
+  {{- with .Values.storage.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+{{- end }}

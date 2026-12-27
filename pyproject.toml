@@ -19,6 +19,7 @@ dependencies = [
     "python-multipart",
     "pyjwt[crypto]",
     "httpx",
+    "langchain-ollama",
 ]
 
 [project.optional-dependencies]

@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Path, Request, UploadFile
 
+from app.api.audit import AuditedRoute
 from app.core.errors import ValidationFailedError, error_responses
 from app.core.security import require_roles
 from app.dependencies import get_ingestion_service
@@ -20,7 +21,7 @@ from app.schemas.ask import Identifier
 from app.schemas.documents import DocumentAccepted, DocumentStatusResponse
 from app.schemas.errors import FieldErrorItem
 
-router = APIRouter(prefix="/api/v1", tags=["Documents"])
+router = APIRouter(prefix="/api/v1", tags=["Documents"], route_class=AuditedRoute)
 
 admin_only = require_roles(Role.ADMIN)
 

@@ -1,6 +1,10 @@
-"""The tables that M1, M2 and M3 share. Change them only together with a migration."""
+"""The tables that M1, M2 and M3 share, and M5's audit log.
+
+Change them only together with a migration.
+"""
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -17,13 +21,13 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.domain.types import DocumentState, Visibility
+from app.domain.types import AuditOutcome, DocumentState, Visibility
 
 
-def _one_of(column: str, values: type[DocumentState] | type[Visibility]) -> str:
+def _one_of(column: str, values: type[StrEnum]) -> str:
     return f"{column} IN ({', '.join(repr(value.value) for value in values)})"
 
 
@@ -120,7 +124,7 @@ class Chunk(Base):
 
 
 class Embedding(Base):
-    """No fixed dimension yet, because the model isn't chosen (docs/ASSUMPTIONS.md, A-13).
+    """No fixed dimension yet, although the model is chosen (docs/ASSUMPTIONS.md, A-13).
 
     M2 and M3 add the dimension and a vector index in a later migration.
     """
@@ -134,3 +138,22 @@ class Embedding(Base):
     model_version: Mapped[str] = mapped_column(primary_key=True)
     vector: Mapped[list[float]] = mapped_column(Vector())
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AuditEventRow(Base):
+    """Only app/core/audit.py writes here, and it only inserts."""
+
+    __tablename__ = "audit_event"
+    __table_args__ = (CheckConstraint(_one_of("outcome", AuditOutcome), name="outcome"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    occurred_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    actor_id: Mapped[UUID] = mapped_column(index=True)
+    actor_roles: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    action: Mapped[str]
+    resource_type: Mapped[str]
+    resource_id: Mapped[str | None]
+    outcome: Mapped[str]
+    error_code: Mapped[str | None]
+    # The X-Request-Id of the request, also found in the logs.
+    correlation_id: Mapped[str | None]

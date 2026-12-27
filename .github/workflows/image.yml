@@ -1,0 +1,62 @@
+name: Image
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.sha }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/addasher/p4-rag-assistant
+      FOLDER: ${{ github.workspace }}/image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Built once, into a folder. Exactly this image is scanned and then published. The SBOM (the list
+      # of everything in the image) is part of it.
+      - name: Build
+        run: |
+          docker buildx build . \
+            --platform linux/amd64 \
+            --sbom=true \
+            --provenance=true \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --output "type=oci,tar=false,dest=${FOLDER}"
+
+      - name: Scan
+        shell: pwsh
+        run: ./scripts/security-scan.ps1 -Scan image -ImageFolder $env:FOLDER
+
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "${TOKEN}" | skopeo login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          skopeo copy --all --digestfile digest.txt \
+            "oci:${FOLDER}" "docker://${IMAGE}:${GITHUB_SHA}"
+          skopeo logout ghcr.io
+          {
+            echo "### Published image"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Tag | \`${IMAGE}:${GITHUB_SHA}\` |"
+            echo "| Digest | \`${IMAGE}@$(cat digest.txt)\` |"
+            echo
+            echo "Show the SBOM: \`docker buildx imagetools inspect ${IMAGE}@$(cat digest.txt) --format '{{ json .SBOM }}'\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

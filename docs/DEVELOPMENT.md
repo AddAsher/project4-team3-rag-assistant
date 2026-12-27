@@ -4,16 +4,20 @@ For everyone on the team, also if Python is new to you. All commands are for Win
 run from the project folder.
 
 - [Set up](#set-up)
+- [Ollama](#ollama)
 - [Run](#run)
 - [Get a token](#get-a-token)
 - [Test and lint](#test-and-lint)
 - [Who owns what](#who-owns-what)
 - [Replace your stub](#replace-your-stub)
+- [Use the models (M2 and M4)](#use-the-models-m2-and-m4)
 - [See your module in the chat page](#see-your-module-in-the-chat-page)
 - [Change the API](#change-the-api)
 - [Raise errors](#raise-errors)
 - [Logging rules](#logging-rules)
+- [Audit log](#audit-log)
 - [Add a dependency](#add-a-dependency)
+- [When a security scan fails](#when-a-security-scan-fails)
 - [Add a migration](#add-a-migration)
 - [Common errors](#common-errors)
 
@@ -44,6 +48,33 @@ In PyCharm or VS Code, choose `.venv\Scripts\python.exe` as the interpreter.
 
 Docker and CI use Python 3.12. With a newer version on your machine, avoid newer syntax; `ruff` and
 `mypy` are set to 3.12 and catch most of it.
+
+## Ollama
+
+The language model and the embedding model run on your own machine, in Ollama. You need no API key.
+The stubs don't use it, so only M2, M4 and people who test their work need this now.
+
+1. Install Ollama from <https://ollama.com/download> and start it.
+2. Download both models (about 2.3 GB):
+
+   ```powershell
+   ollama pull llama3.2:3b
+   ```
+
+   ```powershell
+   ollama pull nomic-embed-text
+   ```
+
+3. Get the new settings: copy the block that starts with `LLM_PROVIDER` from `.env.example` to your
+   `.env`. Without it, the same values are used.
+4. Run the check. It also measures how fast your machine answers:
+
+   ```powershell
+   python -m scripts.ollama_check
+   ```
+
+Containers reach Ollama through `host.docker.internal`. Don't make Ollama listen on all network
+interfaces (`OLLAMA_HOST=0.0.0.0`): it has no login, so everyone on your network could use it.
 
 ## Run
 
@@ -100,6 +131,8 @@ ruff format .
 mypy app
 pytest --cov
 ```
+
+If you changed the Helm chart or Terraform, also run `.\scripts\infra-check.ps1` (needs Docker).
 
 - `ruff check . --fix` repairs most lint messages by itself. `mypy` checks the types.
 - Without Docker: `pytest -m "not integration"`.
@@ -185,6 +218,49 @@ Good to know:
 **M1:** `upload.content` is an open file that closes when the request ends, so store it inside
 `submit()`. Read it in pieces and stop at `MAX_UPLOAD_MB`.
 
+## Use the models (M2 and M4)
+
+`app/integrations/ollama.py` gives you a ready LangChain object. Create it once in your `__init__`,
+not for every request.
+
+**M2, embeddings:**
+
+```python
+from app.integrations.ollama import build_embeddings
+
+embeddings = build_embeddings(settings)
+vectors = embeddings.embed_documents(["Late work loses 10%.", "Each quiz has one retake."])
+vector = embeddings.embed_query("How late can I hand in my work?")
+```
+
+- Pass plain text. The model expects `search_document: ` or `search_query: ` in front of it, and the
+  factory adds that.
+- Use `embed_query` for questions and `embed_documents` for chunks. Mixing them up gives worse
+  results without an error.
+- **Changing the embedding model means indexing every document again.** Vectors of two models can't
+  be compared, even when they have the same length.
+
+**M4, chat model:**
+
+```python
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from app.integrations.ollama import build_chat_model
+
+model = build_chat_model(settings)
+answer = model.invoke([SystemMessage(rules), HumanMessage(evidence_and_question)])
+text = answer.text
+prompt_tokens = answer.usage_metadata["input_tokens"]
+```
+
+- The prompt and the answer share `LLM_CONTEXT_TOKENS`. Ollama **silently cuts** a prompt that is too
+  long, so limit the history and the number of chunks. If `prompt_tokens` is close to the limit, part
+  of the evidence was probably lost.
+- The timeout covers the whole answer. `stream()` works, but gives the answer in one piece.
+
+If Ollama is stopped, too slow or misses a model, both raise `ServiceUnavailableError`, which becomes
+a 503. The log says what to do. You don't need to catch anything.
+
 ## See your module in the chat page
 
 1. Set your module to `real` in `.env`, for example `CHUNKING_IMPL=real`.
@@ -252,6 +328,30 @@ logger.info("Indexed document %s", document_id)
 `logger.error("...", exc_info=True)`: our formatter writes its type and position but leaves out its
 message, which may contain user input. For the same reason, don't put `str(exc)` in a log message.
 
+## Audit log
+
+The table `audit_event` records who managed documents and who was refused. This shows the last 20
+events:
+
+```powershell
+docker compose exec db psql -U p4app -d p4rag -c "SELECT occurred_at::timestamp(0), action, resource_id, outcome, error_code, actor_roles, actor_id, correlation_id FROM audit_event ORDER BY occurred_at DESC LIMIT 20"
+```
+
+| Action | When |
+|---|---|
+| `document.upload` | always: `SUCCESS`, `DENIED` (403) or `FAILED` (any other error) |
+| `document.reindex` | always, one event per document |
+| `document.status` | only when refused |
+| `ask` | only when refused; the resource is the course, and the question is never stored |
+
+- `correlation_id` is the request id, so you can find the same request in the logs.
+- A request without a valid token has no known user, so it is only in the logs. The same goes for a
+  request whose body can't be read at all, because the token is checked after that.
+- A request that the **P3 gateway** refuses never reaches this API. Look for it in the gateway's logs.
+- If the event can't be saved, the request still works and the log shows `AUDIT_WRITE_FAILED`.
+- The routes do this by themselves. A new route in one of those files needs a rule in
+  `app/api/audit.py`; the app doesn't start without it.
+
 ## Add a dependency
 
 1. Add the package name to `dependencies` in `pyproject.toml` (or to `dev` for a test tool).
@@ -269,6 +369,29 @@ message, which may contain user input. For the same reason, don't put `str(exc)`
 
 Never edit the `requirements` files by hand. If they conflict in a merge, fix `pyproject.toml` and
 run the commands again.
+
+## When a security scan fails
+
+CI scans every pull request, and once a week also without a change, because new vulnerabilities keep
+being found. Run the same scans on your machine (Docker must be running):
+
+```powershell
+.\scripts\security-scan.ps1
+```
+
+Or only the one that failed, for example `-Scan dependencies`. HIGH and CRITICAL findings with a fix
+make it fail; the rest is only shown. It isn't always your change that caused it.
+
+| Scan | What to do |
+|---|---|
+| `secrets` | **The secret is public now, so replace it at the provider first** and tell the team. Removing it in a new commit isn't enough, because it stays in the history. |
+| `dependencies` | Update the package: run the first command under [Add a dependency](#add-a-dependency) with `--upgrade-package <name>`, then the second one the same way. Install, run the tests and commit. |
+| `code` | Change the code. The message links to an explanation of the rule. |
+| `image` | For a Python package, see `dependencies`. For a system package, update the base image: `docker pull python:3.12-slim`, then `docker image inspect python:3.12-slim --format "{{index .RepoDigests 0}}"`, and put the new digest in the `Dockerfile`. |
+| `config` | Change the Dockerfile, chart or Terraform file named in the finding. |
+
+Ignore a finding only when it is proven wrong, in `.trivyignore.yaml`, with the reason and an end date.
+Ask M5 first.
 
 ## Add a migration
 
@@ -320,6 +443,8 @@ the new file.
 | `password authentication failed for user "p4app"` | The password in `DATABASE_URL` must equal `P4_DB_PASSWORD`. Postgres keeps the password from its first start, so after changing it you need `docker compose down -v`, which **deletes your local database**. |
 | A setting in `.env` has no effect | A variable with the same name in Windows wins over `.env`. Check with `Get-ChildItem Env:`. Also restart the API after a change. |
 | `network lms-net declared as external, but could not be found` | Start P3 first. |
+| 503, and the log says `Ollama can't be reached` | Start the Ollama app, then run `python -m scripts.ollama_check`. |
+| 503, and the log says `ollama pull ...` | Run that command once. |
 | 401 `INVALID_TOKEN` | The token is older than one hour, or was pasted with `Bearer` in front. Get a new one. |
 | 503 from `/api/v1/...` with a dev token | The API can't find the key. Run `dev_token.py` once, check `JWKS_FILE` in `.env`, wait five seconds and try again. |
 | `CHUNKING_IMPL=real, but M2 has not added...` | That module has no real class yet. Set it back to `stub`. |

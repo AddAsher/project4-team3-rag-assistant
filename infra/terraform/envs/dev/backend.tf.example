@@ -1,0 +1,11 @@
+# Where Terraform keeps its state, so the team shares it. Copy to backend.tf for a real deployment.
+# Create the bucket first, by hand: private, encrypted, with versioning.
+terraform {
+  backend "s3" {
+    bucket       = "CHANGE-ME-terraform-state"
+    key          = "p4-rag/dev/terraform.tfstate"
+    region       = "eu-west-1"
+    encrypt      = true
+    use_lockfile = true # two people can't change things at the same time
+  }
+}

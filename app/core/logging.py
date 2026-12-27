@@ -59,5 +59,5 @@ def configure_logging(settings: Settings, service: str) -> None:
     access.handlers = []
     access.propagate = False
     # These log request details at INFO or DEBUG.
-    for name in ("httpx", "httpcore", "python_multipart"):
+    for name in ("httpx", "httpx2", "httpcore", "httpcore2", "python_multipart"):
         logging.getLogger(name).setLevel(logging.WARNING)

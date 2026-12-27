@@ -16,8 +16,8 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-10 | Invalid input returns 400, and all errors use P3's response body. | The guide asks for 400 (FastAPI's default is 422), and React can handle both APIs the same way. |
 | A-11 | The Python code is synchronous. | Easier for the team, and psycopg's async mode doesn't work with Windows' default event loop. FastAPI runs these routes in a thread pool. |
 | A-12 | Test coverage must be at least 80%. | The guide sets no number. |
-| A-13 | **Open:** which LLM and embedding provider we use, and who supplies the key. | Until then `embedding.vector` has no fixed dimension. |
-| A-14 | **Open:** is a live AWS EKS deployment required? | The guide's header says EKS, but its section 2.2 leaves the cloud undecided. |
+| A-13 | Both models run in Ollama: `llama3.2:3b` answers and `nomic-embed-text` makes the embeddings (768 numbers). No key is needed. | Free, and questions and documents don't leave our machines. M2 and M3 can now give `embedding.vector` its fixed dimension in their own migration. |
+| A-14 | AWS EKS: Terraform prepared, not deployed; instructor's confirmation pending. The demo runs on Docker Desktop's Kubernetes. | The guide's header says EKS, but its section 2.2 leaves the cloud undecided, and a cluster costs money every hour. |
 
 ## Smaller choices made while building the skeleton
 
@@ -40,3 +40,15 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-24 | Sources are shown as text (document, page, section) without a link. | There is no endpoint yet that serves a document with an access check. |
 | A-25 | The page has no course picker and sends no `course_id`. | It waits for M6's enrolment check. |
 | A-26 | `docs/openapi.json` is the published contract, and P3 has a generated copy. A test fails when it is out of date. | The frontend's types come from it, so a change here can't break the page unnoticed. |
+
+## Models, audit and platform
+
+| ID | Decision | Why |
+|---|---|---|
+| A-27 | Ollama is a normal app on each developer's machine, not a container. Containers reach it through `host.docker.internal`. | It can use the graphics card, and the models are downloaded once. Ollama has no login, so it must not listen on the network. |
+| A-28 | An answer may take 50 seconds (`LLM_TIMEOUT_SECONDS`), prompt and answer together 4096 tokens, the answer 400. | The gateway gives up after 60 seconds (A-21). Ollama silently cuts a longer prompt, so the size is always set. The timeout counts for the whole answer, which is why it isn't streamed. |
+| A-29 | If an audit event can't be written, the request continues and an error with the request id is logged (`AUDIT_WRITE_FAILED`). | An audit problem shouldn't stop the assistant. The risk is a missing event, which the log makes visible. |
+| A-30 | In the audit log, `DENIED` means refused with 403 and `FAILED` means any other error. Ids sent by the caller are stored only if they look like an id: letters, digits, `-` and `_`. **M1:** please make document ids like that. | A caller could send a question or a file name in place of an id, and those must not be stored. |
+| A-31 | HIGH and CRITICAL findings that have a fix stop a pull request; the others are only shown. `pip-audit` gives no severity, so there every finding with a fix counts. An ignore needs a proof, a reason and an end date. | Without a fix there is nothing to do yet. There are no ignores now. |
+| A-32 | The Helm chart's own Postgres is for local use only. On AWS the database is RDS. | It is a single copy without backups. |
+| A-33 | Terraform is tested with a mocked AWS provider. That proves our settings, such as a private database, but not that AWS accepts them. | No AWS account or cost is needed. Only a real `plan` and `apply` can prove the rest. |

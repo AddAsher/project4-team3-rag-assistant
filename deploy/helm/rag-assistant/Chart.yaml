@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rag-assistant
+description: "P4 RAG Assistant: the API, the ingestion worker and the database migrations"
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
