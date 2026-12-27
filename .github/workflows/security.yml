@@ -1,0 +1,36 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+  schedule:
+    # Mondays: new vulnerabilities appear without a change on our side.
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ${{ matrix.scan }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [secrets, dependencies, code, image, config]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # gitleaks reads the whole history.
+          fetch-depth: ${{ matrix.scan == 'secrets' && '0' || '1' }}
+      # The same script as on your machine; it contains the tools and their versions.
+      - run: ./scripts/security-scan.ps1 -Scan ${{ matrix.scan }}
+        shell: pwsh

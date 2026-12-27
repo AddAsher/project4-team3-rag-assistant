@@ -15,6 +15,9 @@ x-app: &app
     OLLAMA_BASE_URL: http://host.docker.internal:11434
   extra_hosts:
     - host.docker.internal:host-gateway
+  # The same limits as in Kubernetes, so that a problem shows up here first.
+  read_only: true
+  tmpfs: [/tmp]
   volumes:
     # Public dev key from scripts/dev_token.py
     - ./secrets/dev:/app/secrets/dev:ro

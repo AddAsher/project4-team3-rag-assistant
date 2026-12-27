@@ -1,0 +1,9 @@
+# Trivy findings that we accept. Only for a proven false positive; fix everything else.
+# Each entry needs a reason (statement) and an end date (expired_at), after which it counts again:
+#
+# vulnerabilities:            (or misconfigurations:)
+#   - id: CVE-2026-12345
+#     statement: Why it can't affect us
+#     expired_at: 2027-03-31
+#
+# There are no entries.

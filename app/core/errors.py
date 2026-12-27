@@ -7,7 +7,7 @@ never put submitted values, SQL, class names or document text in them.
 import logging
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -201,8 +201,11 @@ def error_code_of(exc: Exception) -> str:
     return AppError.code
 
 
+# Starlette types these as Exception, but each gets only the class it is registered for.
+
+
 async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, AppError)
+    exc = cast(AppError, exc)
     level = logging.ERROR if exc.status >= 500 else logging.INFO
     logger.log(level, "Request failed", extra={"error_code": exc.code})
     return _error_response(request, exc)
@@ -222,14 +225,14 @@ def _field_error(error: Mapping[str, Any]) -> FieldErrorItem:
 
 
 async def _handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, RequestValidationError)
+    exc = cast(RequestValidationError, exc)
     error = ValidationFailedError(field_errors=[_field_error(e) for e in exc.errors()])
     return await _handle_app_error(request, error)
 
 
 async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     """Errors raised by the framework itself: unknown path, wrong method, broken form data."""
-    assert isinstance(exc, HTTPException)
+    exc = cast(HTTPException, exc)
     known = _known_error(exc)
     logger.info("Request failed", extra={"error_code": known.code})
     # The framework's own detail text is not used: it may repeat what was sent.

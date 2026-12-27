@@ -17,6 +17,7 @@ run from the project folder.
 - [Logging rules](#logging-rules)
 - [Audit log](#audit-log)
 - [Add a dependency](#add-a-dependency)
+- [When a security scan fails](#when-a-security-scan-fails)
 - [Add a migration](#add-a-migration)
 - [Common errors](#common-errors)
 
@@ -366,6 +367,29 @@ docker compose exec db psql -U p4app -d p4rag -c "SELECT occurred_at::timestamp(
 
 Never edit the `requirements` files by hand. If they conflict in a merge, fix `pyproject.toml` and
 run the commands again.
+
+## When a security scan fails
+
+CI scans every pull request, and once a week also without a change, because new vulnerabilities keep
+being found. Run the same scans on your machine (Docker must be running):
+
+```powershell
+.\scripts\security-scan.ps1
+```
+
+Or only the one that failed, for example `-Scan dependencies`. HIGH and CRITICAL findings with a fix
+make it fail; the rest is only shown. It isn't always your change that caused it.
+
+| Scan | What to do |
+|---|---|
+| `secrets` | **The secret is public now, so replace it at the provider first** and tell the team. Removing it in a new commit isn't enough, because it stays in the history. |
+| `dependencies` | Update the package: run the first command under [Add a dependency](#add-a-dependency) with `--upgrade-package <name>`, then the second one the same way. Install, run the tests and commit. |
+| `code` | Change the code. The message links to an explanation of the rule. |
+| `image` | For a Python package, see `dependencies`. For a system package, update the base image: `docker pull python:3.12-slim`, then `docker image inspect python:3.12-slim --format "{{index .RepoDigests 0}}"`, and put the new digest in the `Dockerfile`. |
+| `config` | Change the Dockerfile, chart or Terraform file named in the finding. |
+
+Ignore a finding only when it is proven wrong, in `.trivyignore.yaml`, with the reason and an end date.
+Ask M5 first.
 
 ## Add a migration
 

@@ -35,7 +35,8 @@ def load_or_create_key(key_dir: Path) -> rsa.RSAPrivateKey:
     private_path = key_dir / "private.pem"
     if private_path.exists():
         key = serialization.load_pem_private_key(private_path.read_bytes(), password=None)
-        assert isinstance(key, rsa.RSAPrivateKey)
+        if not isinstance(key, rsa.RSAPrivateKey):
+            raise SystemExit(f"{private_path} is not an RSA key. Delete it to get a new one.")
     else:
         key_dir.mkdir(parents=True, exist_ok=True)
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
