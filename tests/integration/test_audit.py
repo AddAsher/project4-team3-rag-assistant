@@ -21,6 +21,7 @@ from app.dependencies import get_ingestion_service, get_rag_service
 from app.domain.types import AuditEvent, AuditOutcome, Role
 from app.main import create_app
 from app.models import AuditEventRow
+from app.stubs.p3 import PYTHON_COURSE_ID
 from tests.conftest import USER_ID, RecordingAuditLog
 
 Auth = Callable[..., dict[str, str]]
@@ -143,11 +144,13 @@ def test_ask_only_when_refused(
     client.post("/api/v1/ask", json={}, headers=auth("LEARNER"))
     assert audit_log.events == []
 
-    client.post("/api/v1/ask", json=QUESTION | {"course_id": "PY-DS-01"}, headers=auth("LEARNER"))
+    client.post(
+        "/api/v1/ask", json=QUESTION | {"course_id": PYTHON_COURSE_ID}, headers=auth("LEARNER")
+    )
     client.post("/api/v1/ask", json=QUESTION, headers=auth("GUEST"))
     other_course, no_role = audit_log.events
     assert (other_course.action, other_course.resource_type) == ("ask", "course")
-    assert (other_course.resource_id, other_course.outcome) == ("PY-DS-01", DENIED)
+    assert (other_course.resource_id, other_course.outcome) == (PYTHON_COURSE_ID, DENIED)
     assert (no_role.resource_id, no_role.actor_roles) == (None, frozenset())
     assert "private" not in repr(audit_log.events)
 

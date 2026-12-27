@@ -15,7 +15,7 @@ class AskRequest(BaseModel):
         json_schema_extra={
             "example": {
                 "question": "What are the prerequisites for Java training?",
-                "course_id": "JAVA-FS-01",
+                "course_id": "00000000-0000-4000-8100-000000000001",
             }
         },
     )
@@ -38,7 +38,12 @@ class AskResponse(BaseModel):
             "example": {
                 "answer": "The prerequisites are ...",
                 "sources": [
-                    {"document": "java-course-guide.pdf", "page": 4, "chunk_id": "java-guide-004"}
+                    {
+                        "document": "java-fundamentals-guide.pdf",
+                        "page": 1,
+                        "section": "Prerequisites",
+                        "chunk_id": "doc-123-v1-c0004",
+                    }
                 ],
                 "grounded": True,
                 "session_id": "session-123",

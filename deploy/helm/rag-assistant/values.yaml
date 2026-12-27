@@ -19,6 +19,7 @@ config:
   JWT_AUDIENCE: lms-api
   LLM_MODEL: llama3.2:3b
   EMBEDDING_MODEL: nomic-embed-text
+  EMBEDDING_MODEL_VERSION: v1.5
   EMBEDDING_DIMENSION: "768"
 
 api:
@@ -60,8 +61,7 @@ autoscaling:
 networkPolicy:
   enabled: true
 
-# Uploaded files, shared by the API and the worker. M1 has not added file storage yet; the path is
-# where it is planned.
+# Uploaded files, shared by the API and the worker. mountPath also becomes the setting STORAGE_DIR.
 storage:
   enabled: false
   mountPath: /app/storage

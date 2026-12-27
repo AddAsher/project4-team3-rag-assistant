@@ -8,9 +8,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import AppEnv, Settings
+from app.core.database import Database
 from app.core.errors import FileTooLargeError
 from app.dependencies import build_components, get_ingestion_service, get_rag_service
 from app.main import create_app
+from app.stubs.p3 import PYTHON_COURSE_ID
 from tests.conftest import OTHER_USER_ID
 
 Auth = Callable[..., dict[str, str]]
@@ -40,10 +42,10 @@ def test_ask(client: TestClient, auth: Auth, role: str) -> None:
     assert set(body) == {"answer", "sources", "grounded", "session_id", "request_id"}
     assert body["grounded"] is True
     assert body["sources"][0] == {
-        "document": "java-course-guide.md",
-        "page": 4,
+        "document": "java-fundamentals-guide.pdf",
+        "page": 1,
         "section": "Prerequisites",
-        "chunk_id": "stub-java-course-guide-v1-p004-c01",
+        "chunk_id": "doc-stub-java-fundamentals-guide-v1-c0000",
     }
     assert body["request_id"] == response.headers["X-Request-Id"] == "req-9"
 
@@ -54,7 +56,7 @@ def test_learner_never_sees_trainer_sources(client: TestClient, auth: Auth) -> N
         return {source["document"] for source in body["sources"]}
 
     assert "trainer-handbook.md" in documents("TRAINER")
-    assert documents("LEARNER") == {"java-course-guide.md", "learning-policy.md"}
+    assert documents("LEARNER") == {"java-fundamentals-guide.pdf", "learning-policy.md"}
 
 
 def test_ask_abstains(client: TestClient, auth: Auth) -> None:
@@ -76,7 +78,7 @@ def test_session_belongs_to_the_user(client: TestClient, auth: Auth) -> None:
 
 
 def test_learner_cannot_name_another_course(client: TestClient, auth: Auth) -> None:
-    body = QUESTION | {"course_id": "PY-DS-01"}
+    body = QUESTION | {"course_id": PYTHON_COURSE_ID}
     assert client.post("/api/v1/ask", json=body, headers=auth("LEARNER")).status_code == 403
     assert client.post("/api/v1/ask", json=body, headers=auth("TRAINER")).status_code == 200
 
@@ -239,8 +241,8 @@ def test_openapi_documents_errors_and_authorize(app: FastAPI, client: TestClient
     assert "HTTPValidationError" not in str(schema)
 
 
-def test_docs_are_off_in_production(settings: Settings) -> None:
-    stubs = build_components(settings)
+def test_docs_are_off_in_production(settings: Settings, offline_database: Database) -> None:
+    stubs = build_components(settings, offline_database)
     live = settings.model_copy(update={"app_env": AppEnv.PRODUCTION, "jwks_file": None})
     client = TestClient(create_app(live, stubs))
     for path in ("/docs", "/redoc", "/openapi.json"):

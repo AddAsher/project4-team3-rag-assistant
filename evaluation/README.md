@@ -4,4 +4,4 @@ This folder will hold the evaluation set (30–50 questions with their expected 
 expected "no answer"), the script that runs it, and the measured results. See section 7 of the
 design guide in `docs/`.
 
-Nothing here is built yet. Report measured results only, never an assumed accuracy.
+`questions.json` has the first 13 questions. The script isn't built yet. Report measured results only, never an assumed accuracy.

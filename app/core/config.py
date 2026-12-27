@@ -63,11 +63,27 @@ class Settings(BaseSettings):
     jwks_file: Path | None = None
 
     p3_base_url: str = "http://localhost:8080"
+    # Part of the time for one question, so less than the gateway's 60 seconds.
+    p3_timeout_seconds: float = Field(default=5, gt=0, le=55)
+    # 0 turns the cache off. A longer time also keeps access longer after an enrolment ends.
+    enrolment_cache_seconds: int = Field(default=30, ge=0)
 
     top_k: int = Field(default=5, ge=1, le=50)
     chunk_size: int = Field(default=900, ge=1)
     chunk_overlap: int = Field(default=150, ge=0)
     max_upload_mb: int = Field(default=20, ge=1)
+
+    # Uploaded files. The API and the worker must see the same folder.
+    storage_dir: Path = Path("storage")
+    max_pdf_pages: int = Field(default=300, ge=1)
+    # Kubernetes restarts the worker after two minutes without a sign of life.
+    extraction_timeout_seconds: float = Field(default=60, gt=0, le=100)
+    ingestion_max_attempts: int = Field(default=3, ge=1)
+
+    # 0 is off. Similarity scores go up to 1.
+    retrieval_min_score: float = Field(default=0, ge=0, le=1)
+    history_turns: int = Field(default=3, ge=0)
+    session_ttl_minutes: int = Field(default=60, ge=1)
 
     # The models run in Ollama (docs/ASSUMPTIONS.md, A-13).
     llm_provider: ModelProvider = ModelProvider.OLLAMA
@@ -75,6 +91,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = Field(default="http://localhost:11434", pattern=r"^https?://")
     llm_model: str = "llama3.2:3b"
     embedding_model: str = "nomic-embed-text"
+    # Stored with every vector. Search uses only vectors of this model and version.
+    embedding_model_version: str = Field(default="v1.5", min_length=1)
+    # The database column has this size too (app/models/tables.py).
     embedding_dimension: int = Field(default=768, ge=1)
     # The P3 gateway gives up after 60 seconds, and connecting also takes time.
     llm_timeout_seconds: float = Field(default=50, gt=0, le=55)

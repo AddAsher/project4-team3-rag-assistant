@@ -1,0 +1,64 @@
+{
+  "documents": [
+    {
+      "file": "training-catalogue.html",
+      "source_type": "training_programme",
+      "visibility": "general",
+      "course_id": null
+    },
+    {
+      "file": "learning-policy.md",
+      "source_type": "learning_policy",
+      "visibility": "general",
+      "course_id": null
+    },
+    {
+      "file": "learner-faq.txt",
+      "source_type": "learner_guidance",
+      "visibility": "general",
+      "course_id": null
+    },
+    {
+      "file": "lms-user-guide.pdf",
+      "source_type": "technical_documentation",
+      "visibility": "general",
+      "course_id": null
+    },
+    {
+      "file": "java-fundamentals-guide.pdf",
+      "source_type": "course_material",
+      "visibility": "course",
+      "course_id": "00000000-0000-4000-8100-000000000001"
+    },
+    {
+      "file": "react-development-guide.md",
+      "source_type": "course_material",
+      "visibility": "course",
+      "course_id": "00000000-0000-4000-8100-000000000002"
+    },
+    {
+      "file": "database-essentials-guide.pdf",
+      "source_type": "course_material",
+      "visibility": "course",
+      "course_id": "00000000-0000-4000-8100-000000000003"
+    },
+    {
+      "file": "python-data-analysis-guide.html",
+      "source_type": "course_material",
+      "visibility": "course",
+      "course_id": "00000000-0000-4000-8100-000000000004"
+    },
+    {
+      "file": "cybersecurity-basics-guide.md",
+      "source_type": "course_material",
+      "visibility": "course",
+      "course_id": "00000000-0000-4000-8100-000000000006"
+    },
+    {
+      "file": "trainer-handbook.md",
+      "source_type": "learner_guidance",
+      "visibility": "trainer",
+      "course_id": null
+    }
+  ]
+}

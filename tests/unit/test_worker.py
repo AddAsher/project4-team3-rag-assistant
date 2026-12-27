@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import AppEnv, Settings, StartupError
+from app.core.database import Database
+from app.dependencies import build_components
 from app.workers import ingestion_worker
 
 
@@ -51,6 +53,28 @@ def test_heartbeat_continues(settings: Settings, heartbeat: Path) -> None:
 
     ingestion_worker.run(settings, StopAfterOneRound())
     assert heartbeat.stat().st_mtime > 0
+
+
+def test_no_job_yet(settings: Settings, offline_database: Database) -> None:
+    components = build_components(settings, offline_database)
+    assert ingestion_worker.process_next_job(components, offline_database, settings) is False
+
+
+def test_waits_only_when_there_is_no_job(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits = []
+
+    class StopAfterThreeRounds(threading.Event):
+        def wait(self, timeout: float | None = None) -> bool:
+            waits.append(timeout)
+            return len(waits) > 3
+
+    jobs = iter([True, False, False])
+    monkeypatch.setattr(ingestion_worker, "process_next_job", lambda *_: next(jobs))
+    ingestion_worker.run(settings, StopAfterThreeRounds())
+    poll = ingestion_worker.POLL_SECONDS
+    assert waits == [poll, 0, poll, poll]
 
 
 def test_worker_also_refuses_stubs_in_production(settings: Settings) -> None:

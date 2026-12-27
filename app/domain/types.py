@@ -54,6 +54,15 @@ class DocumentState(StrEnum):
     DELETED = "DELETED"
 
 
+class JobState(StrEnum):
+    """One job in the worker's queue."""
+
+    QUEUED = "QUEUED"  # also while it waits for its next attempt
+    PROCESSING = "PROCESSING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+
 @dataclass(frozen=True)
 class Principal:
     """The signed-in user, built only from a verified token."""
@@ -117,8 +126,10 @@ class DocumentRef:
 
 @dataclass(frozen=True)
 class ExtractedSection:
+    # Doesn't repeat the heading below. The chunker decides where the heading goes.
     text: str = field(repr=False)
     page: int | None = None
+    # The nearest heading above the text.
     section: str | None = None
 
 
@@ -135,6 +146,7 @@ class Chunk:
     section: str | None
     visibility: Visibility
     course_id: str | None
+    # An estimate that is meant to be a little too high, so that a prompt never gets too long.
     token_count: int
     content_hash: str
     text: str = field(repr=False)

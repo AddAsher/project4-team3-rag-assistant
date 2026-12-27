@@ -16,7 +16,7 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-10 | Invalid input returns 400, and all errors use P3's response body. | The guide asks for 400 (FastAPI's default is 422), and React can handle both APIs the same way. |
 | A-11 | The Python code is synchronous. | Easier for the team, and psycopg's async mode doesn't work with Windows' default event loop. FastAPI runs these routes in a thread pool. |
 | A-12 | Test coverage must be at least 80%. | The guide sets no number. |
-| A-13 | Both models run in Ollama: `llama3.2:3b` answers and `nomic-embed-text` makes the embeddings (768 numbers). No key is needed. | Free, and questions and documents don't leave our machines. M2 and M3 can now give `embedding.vector` its fixed dimension in their own migration. |
+| A-13 | Both models run in Ollama: `llama3.2:3b` answers and `nomic-embed-text` makes the embeddings (768 numbers). No key is needed. | Free, and questions and documents don't leave our machines. The column `embedding.vector` has this size (A-35). |
 | A-14 | AWS EKS: Terraform prepared, not deployed; instructor's confirmation pending. The demo runs on Docker Desktop's Kubernetes. | The guide's header says EKS, but its section 2.2 leaves the cloud undecided, and a cluster costs money every hour. |
 
 ## Smaller choices made while building the skeleton
@@ -52,3 +52,14 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-31 | HIGH and CRITICAL findings that have a fix stop a pull request; the others are only shown. `pip-audit` gives no severity, so there every finding with a fix counts. An ignore needs a proof, a reason and an end date. | Without a fix there is nothing to do yet. There are no ignores now. |
 | A-32 | The Helm chart's own Postgres is for local use only. On AWS the database is RDS. | It is a single copy without backups. |
 | A-33 | Terraform is tested with a mocked AWS provider. That proves our settings, such as a private database, but not that AWS accepts them. | No AWS account or cost is needed. Only a real `plan` and `apply` can prove the rest. |
+
+## Shared parts for the modules
+
+| ID | Decision | Why |
+|---|---|---|
+| A-34 | There is no vector index. Search compares the question with every chunk the user may see. | With a few thousand chunks this is fast and finds every match. An approximate index picks its candidates before the access filter, so it could return too few results. Look at this again if the number of chunks grows a lot. |
+| A-35 | `embedding.vector` has exactly 768 numbers. The migration stops when other sizes are stored, and deletes nothing. | A wrong vector is refused at once. A model with another size needs a new migration, `EMBEDDING_DIMENSION`, and indexing every document again. |
+| A-36 | Uploaded files are in one folder that the API and the worker share: a volume in Compose and in local Kubernetes. | Simple, and enough for one machine. On AWS they run on different machines and need S3, which isn't built. |
+| A-37 | Conversations, with questions and answers, are stored in the database until the session has expired and is cleaned up (`SESSION_TTL_MINUTES`). | Follow-up questions also work after a restart and with two API pods. The texts can be personal, so M4 must delete expired sessions. |
+| A-38 | One `upsert` replaces all chunks of a document version. A document that is being reindexed stays searchable. | No old chunks are left when a document gets shorter, and users don't notice a reindex. |
+| A-39 | The course ids in the stubs, sample documents and evaluation are those of P3's demo data. | The access rules can be tested with the real demo users. |

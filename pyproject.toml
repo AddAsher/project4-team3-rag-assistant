@@ -19,7 +19,12 @@ dependencies = [
     "python-multipart",
     "pyjwt[crypto]",
     "httpx",
+    "langchain-core",
     "langchain-ollama",
+    "langchain-text-splitters",
+    "pypdf",
+    "beautifulsoup4",
+    "prometheus-client",
 ]
 
 [project.optional-dependencies]

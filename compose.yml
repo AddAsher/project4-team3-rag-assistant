@@ -13,6 +13,7 @@ x-app: &app
     P3_BASE_URL: http://host.docker.internal:8080
     # Ollama runs as a normal app on your machine.
     OLLAMA_BASE_URL: http://host.docker.internal:11434
+    STORAGE_DIR: /app/storage
   extra_hosts:
     - host.docker.internal:host-gateway
   # The same limits as in Kubernetes, so that a problem shows up here first.
@@ -21,6 +22,8 @@ x-app: &app
   volumes:
     # Public dev key from scripts/dev_token.py
     - ./secrets/dev:/app/secrets/dev:ro
+    # Uploaded files: the API writes them and the worker reads them.
+    - storage:/app/storage
 
 services:
   db:
@@ -74,3 +77,4 @@ services:
 
 volumes:
   pgdata:
+  storage:

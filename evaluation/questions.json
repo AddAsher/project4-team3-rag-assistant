@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "case_id": "RAG-001",
+      "kind": "fact",
+      "question": "What is the pass mark for Java Fundamentals?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [
+        "java-fundamentals-guide.pdf"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "70%",
+          "70 percent"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-002",
+      "kind": "fact",
+      "question": "How late can I hand in my work, and what does it cost me?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000004"
+      ],
+      "expected_sources": [
+        "learning-policy.md"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "three days",
+          "3 days"
+        ],
+        [
+          "10%",
+          "10 percent"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-003",
+      "kind": "fact",
+      "question": "How long is my account locked after too many wrong passwords?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000005",
+        "00000000-0000-4000-8100-000000000006"
+      ],
+      "expected_sources": [
+        "lms-user-guide.pdf"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "15 minutes",
+          "fifteen minutes"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-004",
+      "kind": "fact",
+      "question": "How long do session recordings stay available?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [
+        "learner-faq.txt"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "90 days"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-005",
+      "kind": "table",
+      "question": "How much does the ticket queue project count towards the React Development mark?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [
+        "react-development-guide.md"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "70%",
+          "70 percent"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-006",
+      "kind": "table",
+      "question": "Which level is SQL Query Workshop?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000005",
+        "00000000-0000-4000-8100-000000000006"
+      ],
+      "expected_sources": [
+        "training-catalogue.html"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "Intermediate"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-007",
+      "kind": "exception",
+      "question": "Can I hand in the React peer code review a day late?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [
+        "react-development-guide.md"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "can't",
+          "cannot",
+          "can not",
+          "not be handed in late"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-008",
+      "kind": "access",
+      "question": "What parts make up the mark for Python for Data Analysis?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000004"
+      ],
+      "expected_sources": [
+        "python-data-analysis-guide.html"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "45%"
+        ],
+        [
+          "55%"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-009",
+      "kind": "access",
+      "question": "What parts make up the mark for Python for Data Analysis?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [],
+      "expected_abstention": true,
+      "expected_answer_points": [],
+      "forbidden_answer_points": [
+        "45%",
+        "55%"
+      ]
+    },
+    {
+      "case_id": "RAG-010",
+      "kind": "access",
+      "question": "How many days may a trainer extend a deadline without approval from an administrator?",
+      "user_role": "TRAINER",
+      "enrolled_course_ids": [],
+      "expected_sources": [
+        "trainer-handbook.md"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "eight days",
+          "8 days"
+        ]
+      ],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-011",
+      "kind": "access",
+      "question": "How many days may a trainer extend a deadline without approval from an administrator?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [],
+      "expected_abstention": true,
+      "expected_answer_points": [],
+      "forbidden_answer_points": [
+        "eight days",
+        "8 days"
+      ]
+    },
+    {
+      "case_id": "RAG-012",
+      "kind": "absent",
+      "question": "What does the canteen serve on Fridays?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [],
+      "expected_abstention": true,
+      "expected_answer_points": [],
+      "forbidden_answer_points": []
+    },
+    {
+      "case_id": "RAG-013",
+      "kind": "follow-up",
+      "question": "And how long does it take?",
+      "user_role": "LEARNER",
+      "enrolled_course_ids": [
+        "00000000-0000-4000-8100-000000000001",
+        "00000000-0000-4000-8100-000000000002",
+        "00000000-0000-4000-8100-000000000003"
+      ],
+      "expected_sources": [
+        "database-essentials-guide.pdf"
+      ],
+      "expected_abstention": false,
+      "expected_answer_points": [
+        [
+          "five weeks",
+          "5 weeks"
+        ]
+      ],
+      "forbidden_answer_points": [],
+      "previous_question": "What do I learn in Database Essentials?"
+    }
+  ]
+}

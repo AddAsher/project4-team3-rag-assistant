@@ -5,6 +5,7 @@ metadata:
   labels:
     {{- include "rag.labels" (dict "root" . "component" "config") | nindent 4 }}
 data:
+  STORAGE_DIR: {{ .Values.storage.mountPath | quote }}
   {{- range $name, $value := .Values.config }}
   {{ $name }}: {{ $value | quote }}
   {{- end }}

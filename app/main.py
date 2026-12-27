@@ -16,6 +16,7 @@ from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.request_id import HEADER, RequestIdMiddleware
 from app.core.security import build_token_verifier
+from app.core.telemetry import instrument_app
 from app.dependencies import Components, build_components
 
 
@@ -23,8 +24,8 @@ def create_app(settings: Settings | None = None, components: Components | None =
     """Tests may pass their own settings and components."""
     settings = settings or load_settings()
     configure_logging(settings, service="p4-rag-api")
-    components = components or build_components(settings)
     database = Database(settings)
+    components = components or build_components(settings, database)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -60,6 +61,8 @@ def create_app(settings: Settings | None = None, components: Components | None =
     for module in (health, ask, documents, reindex):
         app.include_router(module.router)
     _describe_validation_errors_as_400(app)
+    # Last, so that M6's middleware runs first and sees every response.
+    instrument_app(app)
     return app
 
 
