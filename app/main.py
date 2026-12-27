@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 
 from app.api.v1 import ask, documents, health, reindex
+from app.core.audit import DatabaseAuditLog
 from app.core.config import Settings, load_settings
 from app.core.database import Database
 from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None, components: Components | None =
     )
     app.state.components = components
     app.state.database = database
+    app.state.audit_log = DatabaseAuditLog(database)
     app.state.token_verifier = build_token_verifier(settings)
 
     # The last one added runs first: request id, then CORS, then the catch-all for errors.

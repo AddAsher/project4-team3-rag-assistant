@@ -130,6 +130,8 @@ _ERRORS: tuple[type[AppError], ...] = (
     AppError,
 )
 
+_DATABASE_DOWN = (OperationalError, InterfaceError, PoolTimeoutError)
+
 # Pydantic messages that never contain the submitted value. Anything else becomes "Invalid value".
 _SAFE_VALIDATION_TYPES = frozenset(
     {
@@ -180,6 +182,25 @@ def _error_response(request: Request, error: AppError) -> JSONResponse:
     )
 
 
+def _known_error(exc: HTTPException) -> type[AppError]:
+    by_status = {error.status: error for error in _ERRORS if error is not InvalidTokenError}
+    fallback = AppError if exc.status_code >= 500 else ValidationFailedError
+    return by_status.get(exc.status_code, fallback)
+
+
+def error_code_of(exc: Exception) -> str:
+    """The code that the handlers below put in the response for this exception."""
+    if isinstance(exc, AppError):
+        return exc.code
+    if isinstance(exc, RequestValidationError):
+        return ValidationFailedError.code
+    if isinstance(exc, HTTPException):
+        return _known_error(exc).code
+    if isinstance(exc, _DATABASE_DOWN):
+        return ServiceUnavailableError.code
+    return AppError.code
+
+
 async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)
     level = logging.ERROR if exc.status >= 500 else logging.INFO
@@ -209,9 +230,7 @@ async def _handle_validation_error(request: Request, exc: Exception) -> JSONResp
 async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     """Errors raised by the framework itself: unknown path, wrong method, broken form data."""
     assert isinstance(exc, HTTPException)
-    by_status = {error.status: error for error in _ERRORS if error is not InvalidTokenError}
-    fallback = AppError if exc.status_code >= 500 else ValidationFailedError
-    known = by_status.get(exc.status_code, fallback)
+    known = _known_error(exc)
     logger.info("Request failed", extra={"error_code": known.code})
     # The framework's own detail text is not used: it may repeat what was sent.
     return _response(
@@ -257,7 +276,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     app.add_exception_handler(HTTPException, _handle_http_exception)
-    for database_error in (OperationalError, InterfaceError, PoolTimeoutError):
+    for database_error in _DATABASE_DOWN:
         app.add_exception_handler(database_error, _handle_database_down)
 
 

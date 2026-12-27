@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from app.api.audit import AuditedRoute
 from app.core.errors import error_responses
 from app.core.request_id import current_request_id
 from app.core.security import require_roles
@@ -12,7 +13,7 @@ from app.domain.interfaces import RagService
 from app.domain.types import Principal, Role
 from app.schemas.ask import AskRequest, AskResponse, Source
 
-router = APIRouter(prefix="/api/v1", tags=["Ask"])
+router = APIRouter(prefix="/api/v1", tags=["Ask"], route_class=AuditedRoute)
 
 any_role = require_roles(Role.LEARNER, Role.TRAINER, Role.ADMIN)
 

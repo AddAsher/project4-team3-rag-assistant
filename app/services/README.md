@@ -21,4 +21,6 @@ replace a stub.
 | M6 | `integrations/p3_client.py` | `P3Client` | `P3_CLIENT_IMPL` |
 | M6 | `core/telemetry.py`, `evaluation/` | your own | |
 
+The API writes the audit log by itself (`api/audit.py`, `core/audit.py`), so your code doesn't have to.
+
 M5 owns `api/`, `core/` (except `telemetry.py`), `schemas/`, `dependencies.py` and `main.py`.

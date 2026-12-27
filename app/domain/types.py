@@ -64,6 +64,26 @@ class Principal:
     access_token: str = field(repr=False)
 
 
+class AuditOutcome(StrEnum):
+    SUCCESS = "SUCCESS"
+    DENIED = "DENIED"  # the user may not do this (403)
+    FAILED = "FAILED"  # anything else; the error code says what
+
+
+@dataclass(frozen=True)
+class AuditEvent:
+    """Who did what, and how it ended. Never holds a question, a file name or document text."""
+
+    actor_id: UUID
+    actor_roles: frozenset[Role]
+    action: str
+    resource_type: str
+    resource_id: str | None
+    outcome: AuditOutcome
+    error_code: str | None
+    correlation_id: str | None
+
+
 @dataclass(frozen=True)
 class DocumentUpload:
     # The name the browser sent. Show it, but never use it as a storage path.

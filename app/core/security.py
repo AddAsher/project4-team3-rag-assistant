@@ -170,7 +170,9 @@ def get_current_principal(
     if credentials is None:
         raise UnauthorizedError()
     verifier: TokenVerifier = request.app.state.token_verifier
-    return verifier.verify(credentials.credentials)
+    principal = verifier.verify(credentials.credentials)
+    request.state.principal = principal  # for the audit log
+    return principal
 
 
 def require_roles(*allowed: Role) -> Callable[[Principal], Principal]:

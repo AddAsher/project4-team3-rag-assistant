@@ -26,6 +26,24 @@ def test_defaults() -> None:
     assert settings.rag_impl is Impl.STUB
 
 
+def test_model_defaults() -> None:
+    settings = make()
+    assert (settings.llm_provider, settings.embedding_provider) == ("ollama", "ollama")
+    assert settings.ollama_base_url == "http://localhost:11434"
+    assert (settings.llm_model, settings.embedding_model) == ("llama3.2:3b", "nomic-embed-text")
+    assert settings.embedding_dimension == 768
+    assert settings.llm_timeout_seconds == 50
+    assert (settings.llm_context_tokens, settings.llm_max_output_tokens) == (4096, 400)
+    assert settings.llm_temperature == 0
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"), [("30m", 1800), ("45s", 45), ("2h", 7200), ("90", 90), ("-1", -1)]
+)
+def test_keep_alive(value: str, seconds: int) -> None:
+    assert make(ollama_keep_alive=value).ollama_keep_alive_seconds == seconds
+
+
 def test_database_url_is_required() -> None:
     with pytest.raises(ValidationError, match="database_url"):
         Settings(_env_file=None)
@@ -53,6 +71,13 @@ def test_jwks_file_is_only_for_local_and_test(env: str) -> None:
         {"chunk_size": 100, "chunk_overlap": 100},
         {"database_url": "postgresql://user:s3cret-pw@db/x"},
         {"rag_impl": "maybe"},
+        {"llm_provider": "openai"},
+        {"embedding_provider": "openai"},
+        # The P3 gateway gives up after 60 seconds.
+        {"llm_timeout_seconds": 60},
+        {"llm_context_tokens": 512, "llm_max_output_tokens": 512},
+        {"ollama_keep_alive": "a while"},
+        {"ollama_base_url": "localhost:11434"},
     ],
 )
 def test_invalid_values_are_rejected(values: dict[str, object]) -> None:

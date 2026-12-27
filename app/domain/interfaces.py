@@ -9,6 +9,7 @@ from typing import Protocol
 
 from app.domain.types import (
     AccessFilter,
+    AuditEvent,
     Chunk,
     Conversation,
     DocumentRef,
@@ -20,6 +21,17 @@ from app.domain.types import (
     RetrievedChunk,
     SourceFormat,
 )
+
+
+class AuditLog(Protocol):
+    """Owner: M5. A permanent record of document administration and refused requests.
+
+    The API writes these events itself, so other modules don't need to call this.
+    """
+
+    def record(self, events: list[AuditEvent]) -> None:
+        """Save the events in their own transaction. Never raises: a failure is only logged."""
+        ...
 
 
 class IngestionService(Protocol):

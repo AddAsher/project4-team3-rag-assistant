@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.domain.types import AuditEvent
 from app.main import create_app
 
 KID = "test-key"
@@ -83,9 +84,25 @@ def settings(jwks_file: Path) -> Settings:
     )
 
 
+class RecordingAuditLog:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    def record(self, events: list[AuditEvent]) -> None:
+        self.events.extend(events)
+
+
 @pytest.fixture
-def app(settings: Settings) -> FastAPI:
-    return create_app(settings)
+def audit_log() -> RecordingAuditLog:
+    return RecordingAuditLog()
+
+
+@pytest.fixture
+def app(settings: Settings, audit_log: RecordingAuditLog) -> FastAPI:
+    app = create_app(settings)
+    # The real one needs a database.
+    app.state.audit_log = audit_log
+    return app
 
 
 @pytest.fixture

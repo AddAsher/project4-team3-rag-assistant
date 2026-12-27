@@ -33,6 +33,13 @@ class Impl(StrEnum):
     REAL = "real"
 
 
+class ModelProvider(StrEnum):
+    OLLAMA = "ollama"
+
+
+_SECONDS_PER_UNIT = {"": 1, "s": 1, "m": 60, "h": 3600}
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -62,6 +69,22 @@ class Settings(BaseSettings):
     chunk_overlap: int = Field(default=150, ge=0)
     max_upload_mb: int = Field(default=20, ge=1)
 
+    # The models run in Ollama (docs/ASSUMPTIONS.md, A-13).
+    llm_provider: ModelProvider = ModelProvider.OLLAMA
+    embedding_provider: ModelProvider = ModelProvider.OLLAMA
+    ollama_base_url: str = Field(default="http://localhost:11434", pattern=r"^https?://")
+    llm_model: str = "llama3.2:3b"
+    embedding_model: str = "nomic-embed-text"
+    embedding_dimension: int = Field(default=768, ge=1)
+    # The P3 gateway gives up after 60 seconds, and connecting also takes time.
+    llm_timeout_seconds: float = Field(default=50, gt=0, le=55)
+    # Always sent to Ollama, which silently cuts longer prompts.
+    llm_context_tokens: int = Field(default=4096, ge=256)
+    llm_max_output_tokens: int = Field(default=400, ge=1)
+    llm_temperature: float = Field(default=0, ge=0, le=2)
+    # Seconds, or a number with s, m or h. -1 keeps the model loaded until Ollama stops.
+    ollama_keep_alive: str = Field(default="30m", pattern=r"^(-1|\d+[smh]?)$")
+
     # NoDecode: read as plain comma-separated text, not as JSON.
     cors_allowed_origins: Annotated[tuple[str, ...], NoDecode] = ("http://localhost:5173",)
 
@@ -82,6 +105,11 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.app_env is not AppEnv.PRODUCTION
+
+    @property
+    def ollama_keep_alive_seconds(self) -> int:
+        number = self.ollama_keep_alive.rstrip("smh")
+        return int(number) * _SECONDS_PER_UNIT[self.ollama_keep_alive.removeprefix(number)]
 
     @field_validator("database_url")
     @classmethod
@@ -110,6 +138,8 @@ class Settings(BaseSettings):
             raise ValueError("JWKS_FILE holds local dev keys: only allowed in local or test")
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE")
+        if self.llm_max_output_tokens >= self.llm_context_tokens:
+            raise ValueError("LLM_MAX_OUTPUT_TOKENS must be smaller than LLM_CONTEXT_TOKENS")
         return self
 
 
