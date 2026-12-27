@@ -11,6 +11,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.core.config import Impl, Settings, StartupError
+from app.core.database import Database
+from app.core.telemetry import instrument_components
 from app.domain.interfaces import (
     Chunker,
     ConversationStore,
@@ -72,7 +74,7 @@ def _not_implemented(setting: str) -> StartupError:
 # --- M1 ---------------------------------------------------------------------------------------
 
 
-def _build_ingestion(settings: Settings) -> IngestionService:
+def _build_ingestion(settings: Settings, database: Database) -> IngestionService:
     if settings.ingestion_impl is Impl.REAL:
         raise _not_implemented("INGESTION_IMPL")
     return StubIngestionService()
@@ -102,7 +104,7 @@ def _build_embeddings(settings: Settings) -> EmbeddingProvider:
 # --- M3 ---------------------------------------------------------------------------------------
 
 
-def _build_vector_store(settings: Settings) -> VectorStore:
+def _build_vector_store(settings: Settings, database: Database) -> VectorStore:
     if settings.vector_store_impl is Impl.REAL:
         raise _not_implemented("VECTOR_STORE_IMPL")
     return StubVectorStore()
@@ -128,7 +130,7 @@ def _build_retriever(
 # --- M4 ---------------------------------------------------------------------------------------
 
 
-def _build_conversations(settings: Settings) -> ConversationStore:
+def _build_conversations(settings: Settings, database: Database) -> ConversationStore:
     if settings.conversation_impl is Impl.REAL:
         raise _not_implemented("CONVERSATION_IMPL")
     return StubConversationStore()
@@ -169,16 +171,22 @@ def _check_stubs(settings: Settings) -> None:
     logger.warning("Active stubs, returning sample data: %s", names)
 
 
-def build_components(settings: Settings) -> Components:
+def build_components(
+    settings: Settings, database: Database, p3: P3Client | None = None
+) -> Components:
+    """The caller closes the database.
+
+    Scripts and the evaluation may pass their own p3, for example with a fixed list of courses.
+    """
     _check_stubs(settings)
-    p3 = _build_p3_client(settings)
+    p3 = _build_p3_client(settings) if p3 is None else p3
     policy = _build_policy(settings, p3)
     embeddings = _build_embeddings(settings)
-    vector_store = _build_vector_store(settings)
+    vector_store = _build_vector_store(settings, database)
     retriever = _build_retriever(settings, policy, embeddings, vector_store)
-    conversations = _build_conversations(settings)
-    return Components(
-        ingestion=_build_ingestion(settings),
+    conversations = _build_conversations(settings, database)
+    components = Components(
+        ingestion=_build_ingestion(settings, database),
         extractor=_build_extractor(settings),
         chunker=_build_chunker(settings),
         embeddings=embeddings,
@@ -189,6 +197,7 @@ def build_components(settings: Settings) -> Components:
         conversations=conversations,
         p3=p3,
     )
+    return instrument_components(components)
 
 
 # --- What the routes ask for. Tests replace these through app.dependency_overrides. -------------

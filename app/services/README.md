@@ -9,7 +9,7 @@ replace a stub.
 | M1 | `services/ingestion.py` | `IngestionService` | `INGESTION_IMPL` |
 | M1 | `services/extraction.py` | `TextExtractor` | `INGESTION_IMPL` |
 | M1 | `repositories/documents.py` | your own | |
-| M1 | `workers/ingestion_worker.py` | exists; add the job processing | |
+| M1 | `workers/ingestion_worker.py` | exists; fill in `process_next_job` | |
 | M2 | `services/chunking.py` | `Chunker` | `CHUNKING_IMPL` |
 | M2 | `services/embeddings.py` | `EmbeddingProvider` | `EMBEDDING_IMPL` |
 | M3 | `services/retrieval.py` | `Retriever` | `RETRIEVAL_IMPL` |
@@ -19,7 +19,8 @@ replace a stub.
 | M4 | `services/citations.py` | your own | |
 | M4 | `services/conversation.py` | `ConversationStore` | `CONVERSATION_IMPL` |
 | M6 | `integrations/p3_client.py` | `P3Client` | `P3_CLIENT_IMPL` |
-| M6 | `core/telemetry.py`, `evaluation/` | your own | |
+| M6 | `core/telemetry.py` | exists; fill in both functions | |
+| M6 | `evaluation/` | your own | |
 
 The API writes the audit log by itself (`api/audit.py`, `core/audit.py`), so your code doesn't have to.
 

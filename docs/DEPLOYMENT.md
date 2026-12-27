@@ -10,7 +10,7 @@ The same Docker image runs everywhere. Only the settings around it differ.
 | API | 1 container | 2 pods, replaced when one fails | 2 pods on 2 nodes |
 | Image | built on your machine | built on your machine | from the registry, by digest |
 | Database | container with a volume | one pod with a volume | RDS, with backups |
-| Uploaded files | none yet (M1) | a volume shared by API and worker | S3 (needs M1) |
+| Uploaded files | a volume shared by API and worker | a volume shared by API and worker | S3 (needs M1) |
 | Ollama | your machine | your machine | not decided |
 | `APP_ENV` | `local` | `dev` | `production`, refuses to start with stubs |
 | Works in the LMS page | yes, with `compose.p3.yml` | no, call it through `forward` | no |

@@ -3,6 +3,7 @@ from uuid import UUID
 import pytest
 
 from app.core.config import Settings
+from app.core.database import Database
 from app.core.errors import ForbiddenError, NotFoundError
 from app.dependencies import build_components
 from app.domain.types import (
@@ -16,6 +17,7 @@ from app.domain.types import (
     Visibility,
 )
 from app.stubs.embedding import StubChunker, StubEmbeddingProvider
+from app.stubs.p3 import JAVA_COURSE_ID, PYTHON_COURSE_ID
 from app.stubs.rag import NO_ANSWER, StubConversationStore, StubRagService
 from app.stubs.retrieval import SAMPLE_CHUNKS, StubVectorStore
 from tests.conftest import OTHER_USER_ID, USER_ID
@@ -59,25 +61,27 @@ def test_access_filter(access: AccessFilter, visible: set[str]) -> None:
 @pytest.mark.parametrize(
     ("roles", "expected"),
     [
-        ([Role.LEARNER], {"java-course-guide.md", "learning-policy.md"}),
+        ([Role.LEARNER], {"java-fundamentals-guide.pdf", "learning-policy.md"}),
         ([Role.TRAINER], {c.source_name for c in SAMPLE_CHUNKS}),
         ([Role.LEARNER, Role.ADMIN], {c.source_name for c in SAMPLE_CHUNKS}),
         ([], set()),
     ],
 )
 def test_retriever_respects_the_role(
-    settings: Settings, roles: list[Role], expected: set[str]
+    settings: Settings, offline_database: Database, roles: list[Role], expected: set[str]
 ) -> None:
-    results = build_components(settings).retriever.retrieve("anything", user(*roles), None, 10)
+    results = build_components(settings, offline_database).retriever.retrieve(
+        "anything", user(*roles), None, 10
+    )
     assert {result.chunk.source_name for result in results} == expected
 
 
-def test_retriever_course_and_top_k(settings: Settings) -> None:
-    retriever = build_components(settings).retriever
+def test_retriever_course_and_top_k(settings: Settings, offline_database: Database) -> None:
+    retriever = build_components(settings, offline_database).retriever
     with pytest.raises(ForbiddenError):
-        retriever.retrieve("q", LEARNER, "PY-DS-01", 5)
-    found = retriever.retrieve("q", user(Role.TRAINER), "PY-DS-01", 5)
-    assert {r.chunk.course_id for r in found} == {"PY-DS-01", None}
+        retriever.retrieve("q", LEARNER, PYTHON_COURSE_ID, 5)
+    found = retriever.retrieve("q", user(Role.TRAINER), PYTHON_COURSE_ID, 5)
+    assert {r.chunk.course_id for r in found} == {PYTHON_COURSE_ID, None}
     assert len(retriever.retrieve("q", user(Role.TRAINER), None, 2)) == 2
 
 
@@ -96,7 +100,7 @@ def test_vector_store() -> None:
     assert store.search(vectors[0], AccessFilter(), 10) == []
 
     trainer_vector = vectors[-1]
-    learner = AccessFilter(general=True, course_ids=frozenset({"JAVA-FS-01"}))
+    learner = AccessFilter(general=True, course_ids=frozenset({JAVA_COURSE_ID}))
     seen = {r.chunk.visibility for r in store.search(trainer_vector, learner, 10)}
     assert Visibility.TRAINER not in seen
 
@@ -106,6 +110,28 @@ def test_vector_store() -> None:
     assert len(store.search(vectors[0], EVERYTHING, 10)) == len(chunks) - 1
     with pytest.raises(ValueError, match="argument"):
         store.upsert(chunks, vectors[:1], "m", "1")
+
+
+def test_upsert_replaces_a_whole_version() -> None:
+    store = StubVectorStore()
+    embeddings = StubEmbeddingProvider()
+
+    def save(version: int, *texts: str) -> None:
+        sections = [ExtractedSection(text) for text in texts]
+        document = DocumentRef("doc-1", version, "a.md", Visibility.GENERAL, None)
+        chunks = StubChunker().chunk(document, sections)
+        store.upsert(chunks, embeddings.embed_documents(list(texts)), "m", "1")
+
+    def stored() -> set[str]:
+        found = store.search(embeddings.embed_query("a"), EVERYTHING, 10)
+        return {result.chunk.text for result in found}
+
+    save(1, "a", "b", "c")
+    save(2, "d")
+    save(1, "e")
+    assert stored() == {"d", "e"}
+    store.upsert([], [], "m", "1")
+    assert stored() == {"d", "e"}
 
 
 class FixedRetriever:
@@ -153,9 +179,9 @@ def test_conversations_belong_to_one_user() -> None:
         store.append(mine, other, "q", "a")
 
 
-def test_extract_and_chunk(settings: Settings) -> None:
-    sections = build_components(settings).extractor.extract(b"", SourceFormat.PDF)
-    document = DocumentRef("doc-1", 2, "a.pdf", Visibility.COURSE, "JAVA-FS-01")
+def test_extract_and_chunk(settings: Settings, offline_database: Database) -> None:
+    sections = build_components(settings, offline_database).extractor.extract(b"", SourceFormat.PDF)
+    document = DocumentRef("doc-1", 2, "a.pdf", Visibility.COURSE, JAVA_COURSE_ID)
     chunks = StubChunker().chunk(document, sections)
     assert [c.page for c in chunks] == [1, 2]
     assert chunks == StubChunker().chunk(document, sections)

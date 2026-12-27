@@ -3,6 +3,7 @@
 import math
 import threading
 from dataclasses import replace
+from pathlib import Path
 
 from app.core.errors import ForbiddenError
 from app.domain.interfaces import P3Client, PolicyService
@@ -14,22 +15,30 @@ from app.domain.types import (
     Role,
     Visibility,
 )
+from app.stubs.embedding import estimate_tokens
+from app.stubs.p3 import JAVA_COURSE_ID, PYTHON_COURSE_ID
 
 
 def _sample(
-    name: str, page: int, section: str, visibility: Visibility, course_id: str | None, text: str
+    file_name: str,
+    page: int | None,
+    section: str,
+    visibility: Visibility,
+    course_id: str | None,
+    text: str,
 ) -> Chunk:
+    document_id = f"doc-stub-{Path(file_name).stem}"
     return Chunk(
-        chunk_id=f"stub-{name}-v1-p{page:03d}-c01",
-        document_id=f"doc-stub-{name}",
+        chunk_id=f"{document_id}-v1-c0000",
+        document_id=document_id,
         document_version=1,
         ordinal=0,
-        source_name=f"{name}.md",
+        source_name=file_name,
         page=page,
         section=section,
         visibility=visibility,
         course_id=course_id,
-        token_count=len(text.split()),
+        token_count=estimate_tokens(text),
         content_hash="sha256:stub",
         text=f"[STUB] {text}",
         embedding_model="stub-embedding",
@@ -38,32 +47,32 @@ def _sample(
 
 SAMPLE_CHUNKS = (
     _sample(
-        "java-course-guide",
-        4,
+        "java-fundamentals-guide.pdf",
+        1,
         "Prerequisites",
         Visibility.COURSE,
-        "JAVA-FS-01",
-        "Java training needs basic programming knowledge.",
+        JAVA_COURSE_ID,
+        "No earlier Java experience is needed.",
     ),
     _sample(
-        "learning-policy",
-        1,
+        "learning-policy.md",
+        None,
         "Attendance",
         Visibility.GENERAL,
         None,
         "Learners should attend at least 80% of live sessions.",
     ),
     _sample(
-        "python-course-guide",
-        2,
-        "Schedule",
+        "python-data-analysis-guide.html",
+        None,
+        "Prerequisites",
         Visibility.COURSE,
-        "PY-DS-01",
-        "The Python course runs for eight weeks.",
+        PYTHON_COURSE_ID,
+        "Learners need basic Python.",
     ),
     _sample(
-        "trainer-handbook",
-        1,
+        "trainer-handbook.md",
+        None,
         "Grading",
         Visibility.TRAINER,
         None,
@@ -107,7 +116,10 @@ class StubRetriever:
 
 
 class StubVectorStore:
-    """A small in-memory store. It starts empty and loses its data on restart."""
+    """A small in-memory store. It starts empty and loses its data on restart.
+
+    It doesn't know the document table, so it treats every stored version as active.
+    """
 
     def __init__(self) -> None:
         self._rows: dict[tuple[str, str, str], tuple[Chunk, list[float]]] = {}
@@ -120,8 +132,14 @@ class StubVectorStore:
             (chunk.chunk_id, model, model_version): (replace(chunk, embedding_model=model), vector)
             for chunk, vector in zip(chunks, vectors, strict=True)
         }
+        versions = {(chunk.document_id, chunk.document_version) for chunk in chunks}
         with self._lock:
-            self._rows.update(rows)
+            kept = {
+                key: (chunk, vector)
+                for key, (chunk, vector) in self._rows.items()
+                if (chunk.document_id, chunk.document_version) not in versions
+            }
+            self._rows = kept | rows
 
     def search(self, vector: list[float], access: AccessFilter, top_k: int) -> list[RetrievedChunk]:
         with self._lock:

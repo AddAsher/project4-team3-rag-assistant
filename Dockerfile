@@ -16,7 +16,10 @@ COPY alembic.ini .
 COPY migrations ./migrations
 COPY app ./app
 
-# A number, so Kubernetes can check that it isn't root. Only /tmp has to be writable.
+# Uploaded files. A new Compose volume copies this owner; Kubernetes sets it with fsGroup.
+RUN install --directory --owner=10001 --group=10001 --mode=750 storage
+
+# A number, so Kubernetes can check that it isn't root. Only /tmp and storage have to be writable.
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

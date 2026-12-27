@@ -7,8 +7,10 @@ run from the project folder.
 - [Ollama](#ollama)
 - [Run](#run)
 - [Get a token](#get-a-token)
+- [Sample documents](#sample-documents)
 - [Test and lint](#test-and-lint)
 - [Who owns what](#who-owns-what)
+- [What is ready for your module](#what-is-ready-for-your-module)
 - [Replace your stub](#replace-your-stub)
 - [Use the models (M2 and M4)](#use-the-models-m2-and-m4)
 - [See your module in the chat page](#see-your-module-in-the-chat-page)
@@ -98,7 +100,7 @@ Use one or the other, because both need port 8000. The API is at <http://localho
 |---|---|
 | See logs | `docker compose logs -f api` |
 | Stop | `docker compose down` |
-| Stop and **delete your local database** | `docker compose down -v` |
+| Stop and **delete your local database and uploaded files** | `docker compose down -v` |
 
 ## Get a token
 
@@ -112,6 +114,28 @@ The roles are `LEARNER`, `TRAINER` and `ADMIN`, and a token lasts one hour. In S
 The first run creates a key pair in `secrets/dev/`, on your machine only. The API trusts it because
 `.env` has `JWKS_FILE=secrets/dev/jwks.json`. To use tokens from a running P3 instead, make that
 line empty (`JWKS_FILE=`) and restart the API.
+
+## Sample documents
+
+`sample_docs/` holds ten made-up documents. `manifest.json` says how each one is uploaded, and the
+[README](../sample_docs/README.md) who may see it. The course ids are those of P3's demo data. With the
+API running, upload them all:
+
+```powershell
+python -m scripts.load_sample_docs
+```
+
+It waits until every document is `INDEXED` or `FAILED` and shows a table. You can run it again at any
+time. While ingestion is a stub, every document gets `INDEXED` without being read.
+
+If the API accepts only real P3 tokens (Compose with `compose.p3.yml`, or Kubernetes), sign in to P3.
+The script asks for the password of `admin1@lms.test`, which is in P3's `docs/SEED_USERS.md`:
+
+```powershell
+python -m scripts.load_sample_docs --p3-login
+```
+
+`tests/fixtures/documents/` holds difficult files, such as a broken PDF, for tests only.
 
 ## Test and lint
 
@@ -156,6 +180,20 @@ All of these are in `app/`, except `evaluation/`. The interfaces and settings fo
 
 `domain/`, `models/` and `migrations/` are shared. Tell the team before you change them.
 
+## What is ready for your module
+
+These shared parts exist already, so that five people don't change the same files. If something is
+missing, ask M5.
+
+| For | Ready |
+|---|---|
+| all | settings in `core/config.py`, libraries, tables, and the `_build_...` functions |
+| M1 | `STORAGE_DIR` (one folder for the API and the worker), `ingestion_job.next_attempt_at`, `JobState`, and `process_next_job` in the worker, which the loop already calls |
+| M2, M3 | `embedding.vector` holds exactly 768 numbers. There is no vector index on purpose (A-34) |
+| M4 | the tables `conversation` and `conversation_turn` (`ConversationRow`, `ConversationTurnRow`) |
+| M6 | `core/telemetry.py`: two empty functions that are already called |
+| scripts of M3, M4 and M6 | `build_components(settings, database, p3=...)` takes your own object in place of P3, for example with a fixed list of courses. Close the `Database` yourself |
+
 ## Replace your stub
 
 The rest of the app only knows the **interface** in `app/domain/interfaces.py`, not your class. That
@@ -192,8 +230,9 @@ def _build_chunker(settings: Settings) -> Chunker:
 
 `mypy app` now tells you if your class doesn't match the interface.
 
-If you need the database, add a `database: Database` parameter to your `_build_...` function and pass
-it in from `create_app`. The first member who needs this should ask M5, so we do it once.
+If you need the database: the `_build_...` functions for ingestion, the vector store and conversations
+already get it as `database`. Pass it to your class, open a session with `database.new_session()`, and
+never close the `Database` itself. The API and the worker each do that.
 
 **4. Switch it on** in your `.env`, then restart the API:
 
@@ -201,9 +240,9 @@ it in from `create_app`. The first member who needs this should ask M5, so we do
 CHUNKING_IMPL=real
 ```
 
-**5. Write tests** in `tests/unit/`, and remove your setting from
-`test_real_without_an_implementation_fails` in `tests/unit/test_wiring.py`. To test a route with your
-own object, use FastAPI's `app.dependency_overrides`; `tests/integration/test_api.py` has an example.
+**5. Write tests** in `tests/unit/`. `tests/unit/test_wiring.py` already checks that your setting gives
+a real object, so your constructor must not connect to anything yet. To test a route with your own
+object, use FastAPI's `app.dependency_overrides`; `tests/integration/test_api.py` has an example.
 
 Good to know:
 
@@ -213,7 +252,9 @@ Good to know:
 - With `APP_ENV=staging` or `production` the app refuses to start while any stub is active.
 
 **M3:** the access filter must be part of the SQL query, and `AccessFilter()` must return nothing.
-`StubVectorStore` and `AccessFilter.allows` show the expected behaviour.
+`StubVectorStore` and `AccessFilter.allows` show the expected behaviour. The stub embeddings have the
+right size for your table, but are stored under the model `stub-embedding`. Your search looks only for
+`EMBEDDING_MODEL`, so it finds them only after `EMBEDDING_IMPL=real` and indexing again.
 
 **M1:** `upload.content` is an open file that closes when the request ends, so store it inside
 `submit()`. Read it in pieces and stop at `MAX_UPLOAD_MB`.
@@ -447,4 +488,5 @@ the new file.
 | 503, and the log says `ollama pull ...` | Run that command once. |
 | 401 `INVALID_TOKEN` | The token is older than one hour, or was pasted with `Bearer` in front. Get a new one. |
 | 503 from `/api/v1/...` with a dev token | The API can't find the key. Run `dev_token.py` once, check `JWKS_FILE` in `.env`, wait five seconds and try again. |
+| `rows in the table embedding hold vectors that don't have 768 numbers` | Your local database has vectors of another model. The migration changed nothing. If you don't need your local data, run `docker compose down -v` and start again. |
 | `CHUNKING_IMPL=real, but M2 has not added...` | That module has no real class yet. Set it back to `stub`. |

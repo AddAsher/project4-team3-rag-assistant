@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -35,6 +37,23 @@ def test_model_defaults() -> None:
     assert settings.llm_timeout_seconds == 50
     assert (settings.llm_context_tokens, settings.llm_max_output_tokens) == (4096, 400)
     assert settings.llm_temperature == 0
+
+
+def test_module_defaults() -> None:
+    settings = make()
+    assert settings.storage_dir == Path("storage")
+    assert (settings.max_pdf_pages, settings.extraction_timeout_seconds) == (300, 60)
+    assert settings.ingestion_max_attempts == 3
+    assert settings.embedding_model_version == "v1.5"
+    assert settings.retrieval_min_score == 0
+    assert (settings.history_turns, settings.session_ttl_minutes) == (3, 60)
+    assert (settings.p3_timeout_seconds, settings.enrolment_cache_seconds) == (5, 30)
+
+
+def test_example_file_shows_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = Settings(_env_file=".env.example")
+    special = {"database_url", "jwks_file"}
+    assert example.model_dump(exclude=special) == make().model_dump(exclude=special)
 
 
 @pytest.mark.parametrize(
@@ -78,6 +97,19 @@ def test_jwks_file_is_only_for_local_and_test(env: str) -> None:
         {"llm_context_tokens": 512, "llm_max_output_tokens": 512},
         {"ollama_keep_alive": "a while"},
         {"ollama_base_url": "localhost:11434"},
+        {"max_pdf_pages": 0},
+        {"extraction_timeout_seconds": 0},
+        # Kubernetes would restart the worker first.
+        {"extraction_timeout_seconds": 120},
+        {"ingestion_max_attempts": 0},
+        {"embedding_model_version": ""},
+        {"retrieval_min_score": -0.1},
+        {"retrieval_min_score": 1.1},
+        {"history_turns": -1},
+        {"session_ttl_minutes": 0},
+        {"p3_timeout_seconds": 0},
+        {"p3_timeout_seconds": 60},
+        {"enrolment_cache_seconds": -1},
     ],
 )
 def test_invalid_values_are_rejected(values: dict[str, object]) -> None:

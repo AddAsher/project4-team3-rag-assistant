@@ -3,3 +3,7 @@
 # Shell scripts run in Linux containers, so they always need LF
 *.sh text eol=lf
 *.docx binary
+# PDFs would be damaged by a line ending change
+*.pdf binary
+# Test files must stay exactly as they are, whatever their name says
+tests/fixtures/documents/** -text

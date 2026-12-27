@@ -66,7 +66,10 @@ class TextExtractor(Protocol):
     """Owner: M1. Turns a file into text, keeping page and section for citations."""
 
     def extract(self, content: bytes, source_format: SourceFormat) -> list[ExtractedSection]:
-        """Sections in reading order. Raises UnsupportedFileError if the file can't be read."""
+        """Sections in reading order. Raises UnsupportedFileError if the file can't be read.
+
+        `section` is the nearest heading, and `text` doesn't repeat it.
+        """
         ...
 
 
@@ -74,7 +77,10 @@ class Chunker(Protocol):
     """Owner: M2. Splits text using CHUNK_SIZE and CHUNK_OVERLAP."""
 
     def chunk(self, document: DocumentRef, sections: list[ExtractedSection]) -> list[Chunk]:
-        """The same input must always give the same chunk ids. No text gives an empty list."""
+        """The same input must always give the same chunk ids. No text gives an empty list.
+
+        `token_count` is an estimate that is meant to be a little too high.
+        """
         ...
 
 
@@ -104,14 +110,21 @@ class VectorStore(Protocol):
     def upsert(
         self, chunks: list[Chunk], vectors: list[list[float]], model: str, model_version: str
     ) -> None:
-        """Save one vector per chunk. Repeating a call must not create duplicates.
+        """Replace everything stored for each document version in this call, in one transaction.
+
+        One call carries all chunks of a version: chunks left out of it are gone afterwards. Writes
+        the `chunk` and the `embedding` rows. The `document` row must already exist. Empty lists
+        do nothing.
 
         Raises ValueError when the two lists have different lengths.
         """
         ...
 
     def search(self, vector: list[float], access: AccessFilter, top_k: int) -> list[RetrievedChunk]:
-        """The most similar chunks of active document versions, best first.
+        """The most similar chunks, best first.
+
+        Searches only the version with `is_active`, whatever its status: a document that is being
+        reindexed stays searchable.
 
         The filter must be part of the query. Removing forbidden chunks afterwards is not enough:
         they would already have used up places in the top_k. An empty filter returns nothing.

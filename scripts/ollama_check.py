@@ -12,7 +12,6 @@ import statistics
 import sys
 import time
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -21,8 +20,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.core.config import Settings, load_settings
 from app.core.errors import ServiceUnavailableError
 from app.integrations.ollama import build_chat_model, build_embeddings
+from scripts.sample_docs import read_manifest
 
-SAMPLE_DOCS = Path(__file__).resolve().parent.parent / "sample_docs"
 CHUNKS = 5
 CHUNK_CHARACTERS = 900
 WARM_RUNS = 5
@@ -62,7 +61,8 @@ def find_missing(settings: Settings) -> list[str]:
 
 def sample_chunks() -> list[str]:
     """Pieces of 900 characters. The sample documents are short, so their text is repeated."""
-    text = "\n".join(path.read_text(encoding="utf-8") for path in sorted(SAMPLE_DOCS.glob("*.md")))
+    files = sorted(document.path for document in read_manifest() if document.path.suffix == ".md")
+    text = "\n".join(path.read_text(encoding="utf-8") for path in files)
     text *= CHUNKS * CHUNK_CHARACTERS // len(text) + 1
     return [text[n * CHUNK_CHARACTERS :][:CHUNK_CHARACTERS] for n in range(CHUNKS)]
 

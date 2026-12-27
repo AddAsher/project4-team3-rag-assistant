@@ -3,7 +3,7 @@
 import json
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.domain.types import AuditEvent
+from app.core.database import Database
+from app.domain.types import AuditEvent, Principal, Role
 from app.main import create_app
 
 KID = "test-key"
@@ -73,15 +74,29 @@ def jwks_file(signing_key: rsa.RSAPrivateKey, tmp_path_factory: pytest.TempPathF
 
 
 @pytest.fixture
-def settings(jwks_file: Path) -> Settings:
+def settings(jwks_file: Path, tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,
         app_env="test",
         # Nothing listens here: unit tests must not need a database.
         database_url="postgresql+psycopg://nobody:nothing@127.0.0.1:1/none",
         jwks_file=jwks_file,
+        storage_dir=tmp_path / "storage",
         cors_allowed_origins="http://localhost:5173",
     )
+
+
+@pytest.fixture
+def offline_database(settings: Settings) -> Iterator[Database]:
+    """For building components in tests that need no Postgres. It never connects by itself."""
+    database = Database(settings)
+    yield database
+    database.close()
+
+
+@pytest.fixture
+def learner() -> Principal:
+    return Principal(uuid.UUID(USER_ID), frozenset({Role.LEARNER}), access_token="x")
 
 
 class RecordingAuditLog:
