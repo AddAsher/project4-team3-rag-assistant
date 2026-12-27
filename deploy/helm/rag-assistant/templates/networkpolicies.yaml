@@ -1,0 +1,57 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /* Only effective when the cluster's network plugin enforces NetworkPolicies. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rag.name" . }}-api
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "api") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rag.selector" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: http
+---
+# Nobody connects to the worker.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rag.name" . }}-worker
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rag.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  policyTypes: [Ingress]
+{{- if .Values.postgres.enabled }}
+---
+# Only the app reaches the database, and the database itself connects to nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rag.name" . }}-db
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "db") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rag.selector" (dict "root" . "component" "db") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rag-assistant
+              app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [api, worker, migrate]
+      ports:
+        - port: postgres
+{{- end }}
+{{- end }}

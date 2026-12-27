@@ -230,3 +230,11 @@ storage/
 .idea/
 .vscode/
 !.env.example
+
+# Terraform: state can hold secrets. .terraform.lock.hcl must stay tracked.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+kubeconfig*

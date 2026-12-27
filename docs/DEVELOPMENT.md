@@ -132,6 +132,8 @@ mypy app
 pytest --cov
 ```
 
+If you changed the Helm chart or Terraform, also run `.\scripts\infra-check.ps1` (needs Docker).
+
 - `ruff check . --fix` repairs most lint messages by itself. `mypy` checks the types.
 - Without Docker: `pytest -m "not integration"`.
 - Only one file or name: `pytest tests/unit/test_stubs.py` or `pytest -k abstain`.

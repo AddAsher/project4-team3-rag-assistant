@@ -1,0 +1,14 @@
+# Docker Desktop. scripts/k8s.ps1 uses this file and sets image.tag.
+
+config:
+  APP_ENV: dev
+  # Ollama and P3's identity service run on your machine, outside the cluster.
+  OLLAMA_BASE_URL: http://host.docker.internal:11434
+  JWKS_URL: http://host.docker.internal:8081/.well-known/jwks.json
+  P3_BASE_URL: http://host.docker.internal:8080
+
+storage:
+  enabled: true
+
+postgres:
+  enabled: true

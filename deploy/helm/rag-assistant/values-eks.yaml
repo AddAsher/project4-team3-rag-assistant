@@ -1,0 +1,35 @@
+# AWS EKS. NOT DEPLOYED, and it can't run yet:
+#   - APP_ENV=production refuses to start while any module is still a stub;
+#   - uploaded files need S3 storage from M1 (the API and the worker run on different nodes);
+#   - OLLAMA_BASE_URL needs a real address (infra/terraform/README.md, "What is missing").
+# The addresses and the digest below are placeholders.
+
+image:
+  repository: ghcr.io/addasher/p4-rag-assistant
+  # From the summary of the "Image" workflow.
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+# Must be made from the entry in AWS Secrets Manager (see the same README). DATABASE_URL points to RDS
+# and ends with ?sslmode=require.
+existingSecret: rag-assistant
+
+config:
+  APP_ENV: production
+  OLLAMA_BASE_URL: http://ollama.models.svc.cluster.local:11434
+  JWKS_URL: http://identity-service.lms.svc.cluster.local:8081/.well-known/jwks.json
+  P3_BASE_URL: http://api-gateway.lms.svc.cluster.local:8080
+  INGESTION_IMPL: real
+  CHUNKING_IMPL: real
+  EMBEDDING_IMPL: real
+  VECTOR_STORE_IMPL: real
+  RETRIEVAL_IMPL: real
+  POLICY_IMPL: real
+  RAG_IMPL: real
+  CONVERSATION_IMPL: real
+  P3_CLIENT_IMPL: real
+
+# Files go to S3 and the database is RDS.
+storage:
+  enabled: false
+postgres:
+  enabled: false

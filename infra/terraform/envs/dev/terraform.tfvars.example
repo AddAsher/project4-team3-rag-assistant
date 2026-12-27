@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars, which Git ignores.
+alert_email = "you@example.com"
+# Your own address, to use kubectl: https://checkip.amazonaws.com
+api_access_cidrs = ["203.0.113.7/32"]

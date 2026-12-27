@@ -101,8 +101,14 @@ function Test-Config {
     $trivyConfig = @('run', '--rm') + $cache + $repo + @($Trivy, 'config', '--quiet', '--ignorefile', '.trivyignore.yaml', '--skip-dirs', '.venv', '--skip-dirs', '**/.terraform')
     Write-Host 'All findings (for information):'
     $ok = Invoke-Docker ($trivyConfig + '.')
-    Write-Host 'HIGH and CRITICAL (must be empty):'
-    return (Invoke-Docker ($trivyConfig + $Gate + '.')) -and $ok
+    # The chart is rendered with its default values first, and then as it is really used.
+    $chart = 'deploy/helm/rag-assistant'
+    foreach ($values in @(@(), @('--helm-values', "$chart/values-local.yaml", $chart), @('--helm-values', "$chart/values-eks.yaml", $chart))) {
+        $target = if ($values.Count) { $values } else { @('.') }
+        Write-Host "HIGH and CRITICAL (must be empty): $target"
+        $ok = (Invoke-Docker ($trivyConfig + $Gate + $target)) -and $ok
+    }
+    return $ok
 }
 
 $tests = [ordered]@{

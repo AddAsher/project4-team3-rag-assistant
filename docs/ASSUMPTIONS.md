@@ -17,7 +17,7 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-11 | The Python code is synchronous. | Easier for the team, and psycopg's async mode doesn't work with Windows' default event loop. FastAPI runs these routes in a thread pool. |
 | A-12 | Test coverage must be at least 80%. | The guide sets no number. |
 | A-13 | Both models run in Ollama: `llama3.2:3b` answers and `nomic-embed-text` makes the embeddings (768 numbers). No key is needed. | Free, and questions and documents don't leave our machines. M2 and M3 can now give `embedding.vector` its fixed dimension in their own migration. |
-| A-14 | **Open:** is a live AWS EKS deployment required? | The guide's header says EKS, but its section 2.2 leaves the cloud undecided. |
+| A-14 | AWS EKS: Terraform prepared, not deployed; instructor's confirmation pending. The demo runs on Docker Desktop's Kubernetes. | The guide's header says EKS, but its section 2.2 leaves the cloud undecided, and a cluster costs money every hour. |
 
 ## Smaller choices made while building the skeleton
 
@@ -50,3 +50,5 @@ Entries marked **Open** still need an answer from the team or the instructor.
 | A-29 | If an audit event can't be written, the request continues and an error with the request id is logged (`AUDIT_WRITE_FAILED`). | An audit problem shouldn't stop the assistant. The risk is a missing event, which the log makes visible. |
 | A-30 | In the audit log, `DENIED` means refused with 403 and `FAILED` means any other error. Ids sent by the caller are stored only if they look like an id: letters, digits, `-` and `_`. **M1:** please make document ids like that. | A caller could send a question or a file name in place of an id, and those must not be stored. |
 | A-31 | HIGH and CRITICAL findings that have a fix stop a pull request; the others are only shown. `pip-audit` gives no severity, so there every finding with a fix counts. An ignore needs a proof, a reason and an end date. | Without a fix there is nothing to do yet. There are no ignores now. |
+| A-32 | The Helm chart's own Postgres is for local use only. On AWS the database is RDS. | It is a single copy without backups. |
+| A-33 | Terraform is tested with a mocked AWS provider. That proves our settings, such as a private database, but not that AWS accepts them. | No AWS account or cost is needed. Only a real `plan` and `apply` can prove the rest. |

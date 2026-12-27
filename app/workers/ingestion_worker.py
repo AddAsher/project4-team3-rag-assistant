@@ -7,15 +7,25 @@ without taking the same job (docs/ASSUMPTIONS.md, A-08).
 
 import logging
 import signal
+import tempfile
 import threading
+from pathlib import Path
 
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging
 from app.dependencies import build_components
 
 POLL_SECONDS = 1.0
+# Kubernetes restarts the worker when this file is older than two minutes
+# (deploy/helm/rag-assistant/templates/worker.yaml).
+HEARTBEAT_FILE = Path(tempfile.gettempdir()) / "worker-heartbeat"
 
 logger = logging.getLogger(__name__)
+
+
+def beat() -> None:
+    """Shows that the worker isn't stuck. M1: also call this between the steps of a long job."""
+    HEARTBEAT_FILE.touch()
 
 
 def run(settings: Settings, stop: threading.Event) -> None:
@@ -23,8 +33,10 @@ def run(settings: Settings, stop: threading.Event) -> None:
     # M1: use the extractor, chunker, embeddings and vector_store from here.
     build_components(settings)
     logger.info("Worker started. Job processing is not implemented yet (M1)")
+    beat()
     while not stop.wait(POLL_SECONDS):
-        pass  # M1: take the next job and process it. Finish the current job before stopping.
+        beat()
+        # M1: take the next job and process it. Finish the current job before stopping.
     logger.info("Worker stopped")
 
 

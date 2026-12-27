@@ -1,0 +1,54 @@
+{{- /*
+A normal Job with a new name for every release, not a hook. A pre-install hook would run before the
+bundled database exists, and the install would hang.
+*/}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "rag.name" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "migrate") | nindent 4 }}
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "rag.labels" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "rag.name" . }}-api
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "rag.podSecurity" . | nindent 8 }}
+      initContainers:
+        - name: wait-for-database
+          {{- include "rag.container" . | nindent 10 }}
+          command:
+            - sh
+            - -c
+            - |
+              until python -c "from app.core.config import load_settings
+              from app.core.database import Database
+              Database(load_settings()).check()" >/dev/null 2>&1; do
+                echo "Waiting for the database"
+                sleep 2
+              done
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: migrate
+          {{- include "rag.container" . | nindent 10 }}
+          command: [alembic, upgrade, head]
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

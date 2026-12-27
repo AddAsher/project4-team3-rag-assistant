@@ -58,3 +58,19 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --tag p4-rag-api:ci .
+
+  infrastructure:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [helm, terraform]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same script as on your machine. It deploys nothing and needs no AWS account.
+      - run: ./scripts/infra-check.ps1 -Check ${{ matrix.check }}
+        shell: pwsh

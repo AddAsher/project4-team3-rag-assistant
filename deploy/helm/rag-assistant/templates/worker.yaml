@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rag.name" . }}-worker
+  labels:
+    {{- include "rag.labels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "rag.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rag.labels" (dict "root" . "component" "worker") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "rag.name" . }}-worker
+      automountServiceAccountToken: false
+      # Time to finish the current job.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        {{- include "rag.podSecurity" . | nindent 8 }}
+      initContainers:
+        {{- include "rag.waitForMigrations" . | nindent 8 }}
+      containers:
+        - name: worker
+          {{- include "rag.container" . | nindent 10 }}
+          command: [python, -m, app.workers.ingestion_worker]
+          # The worker has no HTTP. It touches this file while it works; a file older than two
+          # minutes means that it hangs.
+          startupProbe:
+            exec: &heartbeat
+              command: [sh, -c, "find /tmp/worker-heartbeat -mmin -2 | grep -q ."]
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            exec: *heartbeat
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "rag.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "rag.volumes" . | nindent 8 }}

@@ -1,0 +1,81 @@
+# Defaults for every environment. values-local.yaml and values-eks.yaml change what differs.
+
+image:
+  repository: p4-rag-api
+  tag: local
+  # sha256:... When set, it is used instead of the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# An existing Secret in the same namespace. This chart never contains secret values.
+# Keys: DATABASE_URL, and POSTGRES_PASSWORD when postgres.enabled is true.
+existingSecret: rag-assistant
+
+# Settings of the app (see .env.example). Not for secrets: anyone who may read ConfigMaps sees them.
+config:
+  APP_ENV: dev
+  LOG_LEVEL: INFO
+  JWT_ISSUER: lms-identity
+  JWT_AUDIENCE: lms-api
+  LLM_MODEL: llama3.2:3b
+  EMBEDDING_MODEL: nomic-embed-text
+  EMBEDDING_DIMENSION: "768"
+
+api:
+  replicas: 2
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+# For the migration Job and for the containers that wait for it.
+migrations:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+service:
+  port: 8000
+
+# Off: the P3 gateway calls the Service inside the cluster. If you turn it on, use TLS.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: rag-assistant.example.com
+  tlsSecret: ""
+
+# Off: it needs a metrics server, and numbers from a load test.
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+
+# Uploaded files, shared by the API and the worker. M1 has not added file storage yet; the path is
+# where it is planned.
+storage:
+  enabled: false
+  mountPath: /app/storage
+  size: 1Gi
+  storageClassName: ""
+  # Several nodes need ReadWriteMany.
+  accessMode: ReadWriteOnce
+
+# One small Postgres for local use: no backups, no failover.
+postgres:
+  enabled: false
+  image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+  size: 1Gi
+  storageClassName: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
