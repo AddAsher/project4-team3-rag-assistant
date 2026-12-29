@@ -85,3 +85,122 @@ Run `ruff check .`, `ruff format --check .`, `mypy app` and `pytest --cov`. Then
 3. PR title, description and merge message for a PR into `dev`.
 4. **Demo:** upload a PDF in Swagger, show the status change, then upload the same file again to show that it is recognised.
 5. **Explain it simply:** what my module does, how it works, and three questions the instructor may ask, with short answers.
+
+## M1 implementation report
+
+Implemented upload validation and atomic original-file storage, duplicate recognition, versioned
+jobs, PDF/Markdown/text/HTML extraction, status and atomic reindexing, and worker processing with
+retries and crash recovery. Both M1 factories select the real classes when requested. The stubs
+and all checked-in implementation defaults remain unchanged.
+
+### Verification
+
+- Environment: existing Python 3.12.10 virtual environment; installed `requirements-dev.txt`;
+  `pip check` passed. Created ignored `.env` and development signing keys locally.
+- Baseline before implementation: 231 passed, 1 skipped, 16 database tests deselected;
+  coverage 97.70%. Ollama was unavailable for the optional live check.
+- Final `ruff check .`: passed.
+- Final `ruff format --check .`: passed (75 files).
+- Final `mypy app`: passed (43 source files).
+- Full `pytest --cov --cov-fail-under=95` against isolated Postgres: 304 passed, 1 skipped;
+  coverage **97.51%**, exceeding the requested 95% target.
+  The optional live Ollama test skipped because `nomic-embed-text` was not installed.
+  Coverage starts before application imports. Additional tests exercise heartbeat renewal during
+  extraction, lost leases, exhausted attempts, dependency failures and safe error reporting.
+- Compose with real M1 and M2/M3 stubs: sample loader completed with **10/10 INDEXED**.
+  Repeating the loader returned the same ten ids, all version 1. SQL confirmed ten document
+  versions and ten completed jobs after both runs. Zero stored chunks is expected with M3's stub.
+- Tests include every difficult fixture, oversized uploads, safe display names, failed-save
+  cleanup, changed content and visibility, concurrent uploads, locked queue rows, out-of-order
+  completion, stale leases, embedding outage/recovery, atomic reindex, PDF page limits and timeout.
+  Crash recovery was tested by aging a processing lease; an actual worker process kill was not run.
+- Manual Swagger demo: not run; PDF uploads and final statuses passed through the sample loader.
+  The steps below are ready for the live presentation.
+
+### Decisions and integration notes
+
+- The existing code supplies the required settings, tables and interfaces; no shared schema or
+  dependency changes were needed. The guide's object storage means the shared local storage
+  directory in this implementation (A-36); malware scanning is not provided by the shared code.
+- Transaction advisory locks serialize the sanitized display name/course pair, including the
+  first upload, and document activation/reindex operations. Generated UUID-based ids are used
+  only for storage keys. Long display names retain their extension within the 200-character limit.
+- Duplicate matching follows the milestone: newest checksum and visibility under the same
+  name/course, unless failed. Changing only `source_type` or the requested version does not queue
+  another job. A visibility change creates a new version.
+- PDF parsing runs in a spawned process that is terminated at timeout. HTML hidden-element
+  removal covers explicit hidden attributes, inline styles and `aria-hidden`; external CSS is
+  neither loaded nor interpreted.
+- A separate heartbeat session renews the job every 15 seconds during slow steps. Attempt
+  numbers fence stale completion/failure updates. Recoverable failures back off 30, 60, ... seconds
+  with a one-hour cap. Extraction and embedding run outside queue transactions.
+- Failed reindexing preserves `is_active`. Retrieval must continue to filter by `is_active`
+  regardless of status, as the VectorStore contract specifies. M3 receives one upsert per version.
+- Cleanup failure after activation leaves inactive chunks and a safe warning; it never reverses
+  successful activation. A crash between filesystem rename and database commit can leave an
+  unreferenced original; automatic orphan retention/cleanup is outside this milestone.
+- Docker Desktop was initially stopped. Port 5433 was occupied, so verification used the isolated
+  Compose project `p4-m1-ingestion`, database port 55433 and API port 58000. The ignored override
+  `.venv/m1-compose.yml` enables only real ingestion. Existing services were not stopped.
+
+### PR into `dev`
+
+**Title:** `feat(ingestion): upload, extraction and worker with versions and retries`
+
+**Description:** Admin uploads now store validated originals and queue versioned ingestion jobs.
+The worker extracts citation metadata, batches embeddings, atomically activates indexed versions,
+and retries dependency outages while preserving the previous searchable version. Duplicate
+uploads reuse the newest matching version; reindexing is atomic and keeps active content visible.
+Defaults remain on stubs for integration by M5. Validation: Ruff, formatting and mypy passed;
+304 tests passed, one optional Ollama test skipped, 97.51% coverage; two Compose sample-loader
+runs produced ten indexed documents with no extra versions or jobs.
+
+**Merge message:** `feat(ingestion): upload, extraction and worker with versions and retries`
+
+### Swagger presentation steps
+
+1. Open `http://localhost:58000/docs` for the isolated running stack. Generate a local ADMIN token
+   with `.\.venv\Scripts\python.exe scripts\dev_token.py --role ADMIN`, then click **Authorize**.
+2. Expand `POST /api/v1/documents` and click **Try it out**. Choose
+   `sample_docs/java-fundamentals-guide.pdf`, source type `course_material`, visibility `general`,
+   no course id, and source version 1. Execute. This scope differs from the seeded course document,
+   so the first presentation upload creates a new document and returns `QUEUED`.
+3. Copy its id into `GET /api/v1/documents/{id}` and execute until it reports `INDEXED`.
+4. Repeat the identical POST. It returns the same id/version and `INDEXED`, with no new job.
+   With M3 still stubbed, `chunk_count` is zero.
+
+### Simple explanation and instructor questions
+
+M1 is the document intake desk. It checks an uploaded file, stores the original safely and gives
+the admin an id immediately. The worker reads the queued file, extracts its text and headings or
+pages, asks M2 to split and embed it, and asks M3 to store the results. It makes the new version
+searchable only after every step succeeds.
+
+- **Why use a worker?** Extraction and model calls can take time. Uploads return promptly and a
+  failing document cannot stop other jobs.
+- **What happens if the same file is uploaded twice?** The name/course lock and checksum detect
+  the duplicate. The caller receives the existing version without another embedding job.
+- **What if an update fails or a worker crashes?** The old active version remains searchable.
+  Dependency outages retry with increasing delays; a job with no heartbeat for five minutes can
+  be reclaimed, and a stale attempt cannot mark the new attempt complete.
+
+### Sync with the team's M2 merge
+
+Merged local `dev` at `3bd4b0f` into `module/m1-ingestion`, preserving ingestion commit
+`0edfdb8`. The shared dependency wiring merged automatically with no conflicts. Ruff and format
+checks passed (81 files), and mypy passed (45 source files). The combined full suite passed with
+**373 passed, 2 skipped and 97.59% coverage**, using the 95% coverage gate. Both skips require the
+uninstalled `nomic-embed-text` model. A separate check confirmed M1 extraction and M2's real chunker
+work together for sample PDF, HTML and Markdown documents (17 chunks total, embeddings stubbed).
+No implementation defaults were changed and nothing was pushed.
+
+### PR code-security correction
+
+CI's code-security scan flagged four production `assert` statements in the document repository.
+Replaced them with explicit missing-record checks that raise `ServiceUnavailableError`, so the
+guards remain active under optimized Python and cannot expose record details. Four regression
+cases verify safe errors and transaction rollback for missing job/document records.
+
+The exact CI command, `./scripts/security-scan.ps1 -Scan code`, now passes. Ruff lint, formatting
+and mypy pass. The full Postgres regression suite passes with **377 passed, 2 skipped and 97.61%
+coverage** under the 95% gate. Both skips still require the uninstalled embedding model.
