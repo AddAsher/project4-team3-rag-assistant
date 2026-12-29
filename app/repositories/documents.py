@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.database import Database
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ServiceUnavailableError
 from app.domain.types import DocumentState, DocumentStatus, JobState
 from app.models.tables import Chunk, Document, IngestionJob
 
@@ -86,7 +86,8 @@ class DocumentRepository:
             if job is None:
                 return None
             row = session.get(Document, (job.document_id, job.document_version))
-            assert row is not None
+            if row is None:
+                raise ServiceUnavailableError()
             if job.attempts >= max_attempts:
                 job.status, job.error_code = JobState.FAILED, "ATTEMPTS_EXHAUSTED"
                 row.status = DocumentState.FAILED
@@ -109,13 +110,15 @@ class DocumentRepository:
         with self.database.new_session() as session, session.begin():
             # Every activation and reindex uses this document lock, even across versions.
             job = session.get(IngestionJob, job_id)
-            assert job is not None
+            if job is None:
+                raise ServiceUnavailableError()
             lock_document(session, job.document_id)
             session.refresh(job, with_for_update=True)
             if job.status != JobState.PROCESSING or job.attempts != attempt:
                 return []
             row = session.get(Document, (job.document_id, job.document_version))
-            assert row is not None
+            if row is None:
+                raise ServiceUnavailableError()
             active = session.scalar(
                 select(Document).where(Document.id == row.id, Document.is_active.is_(True))
             )
@@ -138,7 +141,8 @@ class DocumentRepository:
             if job is None or job.status != JobState.PROCESSING or job.attempts != attempt:
                 return
             row = session.get(Document, (job.document_id, job.document_version))
-            assert row is not None
+            if row is None:
+                raise ServiceUnavailableError()
             job.error_code = code
             if retry and job.attempts < max_attempts:
                 job.status = JobState.QUEUED

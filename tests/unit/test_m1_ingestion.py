@@ -311,3 +311,54 @@ def test_database_outage_becomes_service_unavailable(service, learner, monkeypat
     with pytest.raises(ServiceUnavailableError) as raised:
         getattr(service, method)(argument, learner)
     assert "private database details" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("operation", "missing_entity"),
+    [
+        ("claim", Document),
+        ("complete", IngestionJob),
+        ("complete", Document),
+        ("fail", Document),
+    ],
+)
+def test_missing_queue_records_fail_safely_and_roll_back(
+    service, learner, local_database, monkeypatch, operation, missing_entity
+):
+    from sqlalchemy.orm import Session
+
+    result = service.submit(upload(), learner)
+    repository = documents.DocumentRepository(local_database)
+    with local_database.new_session() as session:
+        job_id = session.scalar(select(IngestionJob.id))
+    if operation != "claim":
+        repository.claim(3)
+    original_get = Session.get
+
+    def missing_record(session, entity, *args, **kwargs):
+        if entity is missing_entity:
+            return None
+        return original_get(session, entity, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, "get", missing_record)
+        with pytest.raises(ServiceUnavailableError) as raised:
+            if operation == "claim":
+                repository.claim(3)
+            elif operation == "complete":
+                repository.complete(job_id, 1)
+            else:
+                repository.fail(job_id, 1, "PROCESSING_ERROR", False, 3)
+        assert str(raised.value) == ServiceUnavailableError.default_message
+
+    with local_database.new_session() as session:
+        row = session.get(Document, (result.document_id, result.version))
+        job = session.get(IngestionJob, job_id)
+        assert not row.is_active
+        assert job.error_code is None
+        if operation == "claim":
+            assert row.status == DocumentState.QUEUED
+            assert job.status == JobState.QUEUED and job.attempts == 0
+        else:
+            assert row.status == DocumentState.PROCESSING
+            assert job.status == JobState.PROCESSING and job.attempts == 1

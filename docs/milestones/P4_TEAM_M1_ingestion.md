@@ -193,3 +193,14 @@ checks passed (81 files), and mypy passed (45 source files). The combined full s
 uninstalled `nomic-embed-text` model. A separate check confirmed M1 extraction and M2's real chunker
 work together for sample PDF, HTML and Markdown documents (17 chunks total, embeddings stubbed).
 No implementation defaults were changed and nothing was pushed.
+
+### PR code-security correction
+
+CI's code-security scan flagged four production `assert` statements in the document repository.
+Replaced them with explicit missing-record checks that raise `ServiceUnavailableError`, so the
+guards remain active under optimized Python and cannot expose record details. Four regression
+cases verify safe errors and transaction rollback for missing job/document records.
+
+The exact CI command, `./scripts/security-scan.ps1 -Scan code`, now passes. Ruff lint, formatting
+and mypy pass. The full Postgres regression suite passes with **377 passed, 2 skipped and 97.61%
+coverage** under the 95% gate. Both skips still require the uninstalled embedding model.
