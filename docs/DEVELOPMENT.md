@@ -13,6 +13,7 @@ run from the project folder.
 - [What is ready for your module](#what-is-ready-for-your-module)
 - [Replace your stub](#replace-your-stub)
 - [Use the models (M2 and M4)](#use-the-models-m2-and-m4)
+- [Look at the chunks (M2)](#look-at-the-chunks-m2)
 - [See your module in the chat page](#see-your-module-in-the-chat-page)
 - [Change the API](#change-the-api)
 - [Raise errors](#raise-errors)
@@ -301,6 +302,23 @@ prompt_tokens = answer.usage_metadata["input_tokens"]
 
 If Ollama is stopped, too slow or misses a model, both raise `ServiceUnavailableError`, which becomes
 a 503. The log says what to do. You don't need to catch anything.
+
+## Look at the chunks (M2)
+
+This shows how a document is split, with the id, page, length and first words of each chunk. It needs
+no database and no Ollama:
+
+```powershell
+python -m scripts.preview_chunks sample_docs\learning-policy.md
+```
+
+Without a file it takes all sample documents. `--compare` shows one table for the settings 500/75,
+900/150 and 1400/200 (`CHUNK_SIZE`/`CHUNK_OVERLAP`).
+
+- Every chunk starts with the document's title (its file name) and the heading, each on its own line.
+  Both count towards `CHUNK_SIZE`. In the text each is cut at a quarter of that size; `Chunk.section`
+  always has the whole heading.
+- After changing `CHUNK_SIZE` or `CHUNK_OVERLAP`, index every document again.
 
 ## See your module in the chat page
 
