@@ -76,13 +76,17 @@ def _not_implemented(setting: str) -> StartupError:
 
 def _build_ingestion(settings: Settings, database: Database) -> IngestionService:
     if settings.ingestion_impl is Impl.REAL:
-        raise _not_implemented("INGESTION_IMPL")
+        from app.services.ingestion import IngestionService as RealIngestionService
+
+        return RealIngestionService(settings, database)
     return StubIngestionService()
 
 
 def _build_extractor(settings: Settings) -> TextExtractor:
     if settings.ingestion_impl is Impl.REAL:
-        raise _not_implemented("INGESTION_IMPL")
+        from app.services.extraction import TextExtractor as RealTextExtractor
+
+        return RealTextExtractor(settings.max_pdf_pages, settings.extraction_timeout_seconds)
     return StubTextExtractor()
 
 
