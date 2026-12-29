@@ -183,3 +183,13 @@ searchable only after every step succeeds.
 - **What if an update fails or a worker crashes?** The old active version remains searchable.
   Dependency outages retry with increasing delays; a job with no heartbeat for five minutes can
   be reclaimed, and a stale attempt cannot mark the new attempt complete.
+
+### Sync with the team's M2 merge
+
+Merged local `dev` at `3bd4b0f` into `module/m1-ingestion`, preserving ingestion commit
+`0edfdb8`. The shared dependency wiring merged automatically with no conflicts. Ruff and format
+checks passed (81 files), and mypy passed (45 source files). The combined full suite passed with
+**373 passed, 2 skipped and 97.59% coverage**, using the 95% coverage gate. Both skips require the
+uninstalled `nomic-embed-text` model. A separate check confirmed M1 extraction and M2's real chunker
+work together for sample PDF, HTML and Markdown documents (17 chunks total, embeddings stubbed).
+No implementation defaults were changed and nothing was pushed.

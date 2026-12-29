@@ -25,6 +25,8 @@ from app.domain.interfaces import (
     TextExtractor,
     VectorStore,
 )
+from app.services.chunking import RecursiveChunker
+from app.services.embeddings import OllamaEmbeddingProvider
 from app.stubs.embedding import StubChunker, StubEmbeddingProvider
 from app.stubs.ingestion import StubIngestionService, StubTextExtractor
 from app.stubs.p3 import StubP3Client
@@ -95,13 +97,13 @@ def _build_extractor(settings: Settings) -> TextExtractor:
 
 def _build_chunker(settings: Settings) -> Chunker:
     if settings.chunking_impl is Impl.REAL:
-        raise _not_implemented("CHUNKING_IMPL")
+        return RecursiveChunker(settings.chunk_size, settings.chunk_overlap)
     return StubChunker()
 
 
 def _build_embeddings(settings: Settings) -> EmbeddingProvider:
     if settings.embedding_impl is Impl.REAL:
-        raise _not_implemented("EMBEDDING_IMPL")
+        return OllamaEmbeddingProvider(settings)
     return StubEmbeddingProvider()
 
 
